@@ -29,6 +29,13 @@ related: [project, specification]
 
 ## Entries
 
+### 2026-11-28 Offline return candidate for o_szd.1222
+
+- Trigger: test the return path of one reviewed editor document against its authoritative catalogue record (ADR-010).
+- Found: both source files identify the same object. TEI All accepts the editor copy even when its responsibility declarations are removed and the body retains the references.
+- Changed: `tools/build_return_candidate.py` joins the catalogue header with the editor text and facsimile, adds the local role declarations and the editor object ID alias, and writes a candidate outside `docs/`. It refuses unresolved roles and facsimile references, duplicate XML IDs, mismatched object identifiers and an input revision stage that needs a separate acceptance decision.
+- Evidence: `test/test_return_candidate.py` verifies the actual two sources plus rejection cases. The candidate passed the configured TEI All check. Project ODD validation, scholarly acceptance and ingestion remain open.
+
 ### 2026-11-16 Lessons recorded in the project document
 
 - Trigger: an outside reader of the whole knowledge base found that the project's lessons stood nowhere as lessons, only scattered across „Research use“, the journal and the rationales of the decisions, and that two sibling projects had drawn the same core lesson without any knowledge folder naming the others.
