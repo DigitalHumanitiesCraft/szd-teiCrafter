@@ -101,3 +101,11 @@ npm run check                        # in test/, unit tests first, BASE_URL over
 The check needs network access to GAMS and lobid.org and exits non-zero on any failure. It begins with the unit tests and then the Node assertions, so a stale `docs/data/index.json` fails before a browser starts, and `node tools/build-document-index.mjs` brings it back in step. A full run takes a few minutes, and a run that stops on an exception still prints the checks it reached.
 
 With `SHOTS_DIR` set it writes screenshots for the visual review, namely the comparison view and the conflict state in dark and light, the overwrite question in light, the mixed-ending error jump, the malformed document after an accepted one and the gap note in the menu in dark, and the states start, docs (the open document list), ready and accepted, each in dark and light at 1440 and at 900 px width.
+
+## Offline TEI return
+
+Run `python -m unittest discover -s test -p test_return_candidate.py` from the repository root. The return tests exercise the catalogue and editor authority split, schema validation, preserved facsimile and reading text, and changed and repeated inputs. Revision history can travel with an unapproved working copy. Local `@change`, `@who`, `@facs` and related pointers are checked. Linked JSON evidence is bound to the result. An incoming document approval or an ambiguous catalogue identifier blocks the affected return.
+
+Run real cases with `python tools/build_return_candidate.py --manifest PATH --report PATH`. The `cases` entries give `object_id`, `catalogue`, `editor` and `out`. Relative paths start at the manifest directory. A repeated run returns the same candidate for the same inputs. The report distinguishes staged, reused and blocked items. It is written even when a blocked item produces a nonzero exit.
+
+The configurable browser checks exercise the editor and its fallback schema. The offline return validates against the pinned TEI All schema and checks the research-data boundaries. GAMS ingest and validation against an edition-specific ODD are separate from this return.
