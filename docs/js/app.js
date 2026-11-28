@@ -23,7 +23,7 @@ import { createSettings } from "./settings.js";
 import { openWorkFor, source } from "./source.js";
 import { attachSplit } from "./split.js";
 import { acceptanceEdits, openSpots, withdrawalEdits, workChangeEdits, workingState } from "./state.js";
-import { documentFacts, pageAtOffset, parseXml } from "./tei.js";
+import { documentFacts, labelReferenceProblems, pageAtOffset, parseXml, referenceProblems } from "./tei.js";
 import { attributeOf, hasLineBreaks, textView } from "./textview.js";
 import { $, setStatus } from "./ui.js";
 import { chooseSchema, createValidator } from "./validate.js";
@@ -139,6 +139,10 @@ try {
 let pageLabels = [];
 /** @type {import("./tei.js").XmlError | null} */
 let xmlError = null;
+/** @type {{ text: string | null, problems: ReturnType<typeof referenceProblems> }} */
+let referenceCheck = { text: null, problems: [] };
+/** @type {ReturnType<typeof referenceProblems>} */
+let openingReferenceProblems = [];
 let checkTimer = 0;
 /**
  * The last schema validation with the exact text it ran on.
@@ -287,6 +291,8 @@ const files = createFiles({
       clearTimeout(checkTimer);
       checkSource();
     }
+    const references = referenceCheck.problems.length;
+    if (references) notes.push(references === 1 ? "Ein Referenzbefund bleibt offen." : references + " Referenzbefunde bleiben offen.");
     return notes.join(" ");
   },
   // The confirmation names the state the file was saved in (ADR-008).
@@ -375,10 +381,15 @@ const validated = () => validation !== null && validation.text === editor.text;
  * Re-reads the source after each edit; facts update only while well-formed.
  * A validation result applies to the exact text it ran on: an edit makes it
  * stale, and undoing back to that text brings it back.
+ * @param {boolean} [opening] whether the findings belong to the opened copy
  */
-function checkSource() {
+function checkSource(opening = false) {
   const { doc, error } = parseXml(editor.text);
   xmlError = error;
+  if (referenceCheck.text !== editor.text) {
+    referenceCheck = { text: editor.text, problems: doc ? referenceProblems(editor.text) : [] };
+  }
+  if (opening) openingReferenceProblems = referenceCheck.problems;
   if (validation && validated()) {
     const count = validation.problems.length;
     setCheck(validButton, count ? "error" : "ok", count ? `${count} Schemafehler` : "TEI-konform");
@@ -405,13 +416,11 @@ function checkSource() {
     return null;
   }
   setCheck(wfButton, "ok", "Wohlgeformt");
-  if (validation && validated()) {
-    showMessages(validation.problems, validation.problems.length ? "" : validSummary);
-    editor.setProblems(validation.problems);
-  } else {
-    showMessages([]);
-    editor.setProblems([]);
-  }
+  const schemaProblems = validated() ? validation?.problems ?? [] : [];
+  const references = labelReferenceProblems(referenceCheck.problems, openingReferenceProblems);
+  const problems = [...references.filter((problem) => !problem.inherited), ...schemaProblems, ...references.filter((problem) => problem.inherited)];
+  showMessages(problems, validated() && !schemaProblems.length ? validSummary : "");
+  editor.setProblems(problems);
   const facts = documentFacts(doc);
   $("doc-title").textContent = facts.title || files.name;
   docStatus = doc.getElementsByTagNameNS("*", "revisionDesc")[0]?.getAttribute("status") ?? "";
@@ -519,7 +528,7 @@ function updateDocState() {
   const facts = workingState({
     wellFormed: !xmlError,
     valid: validated() && !validation?.problems.length,
-    open: currentSpots().length,
+    open: currentSpots().length + referenceCheck.problems.filter((problem) => problem.severity === "error").length,
     status: docStatus,
     changedSinceAcceptance: acceptedText !== null && editor.text !== acceptedText,
   });
@@ -827,7 +836,7 @@ function documentOpened() {
   docStatus = "";
   $("doc-title").textContent = files.name;
   acceptedText = null;
-  const facts = checkSource();
+  const facts = checkSource(true);
   if (docStatus === "approved") {
     acceptedText = editor.text;
     updateDocState();

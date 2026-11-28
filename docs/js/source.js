@@ -275,7 +275,7 @@ const unlinked = {
     const ranges = [];
     for (const m of text.matchAll(new RegExp(`<(${names})(?=[\\s>/])([^>]*?)(/?)>`, "g"))) {
       if (m[3]) continue;
-      const linked = m[1] === "date" ? /\s(?:when|from|to|notBefore|notAfter)="[^"]+"/.test(m[2]) : /\sref="\s*\S[^"]*"/.test(m[2]);
+      const linked = m[1] === "date" ? /\s(?:when|from|to|notBefore|notAfter)="[^"]+"/.test(m[2]) : /\sref\s*=\s*(?:"\s*[^"\s][^"]*"|'\s*[^'\s][^']*')/.test(m[2]);
       if (linked) continue;
       const from = (m.index ?? 0) + m[0].length;
       const close = text.indexOf(`</${m[1]}>`, from);

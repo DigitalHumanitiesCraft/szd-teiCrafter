@@ -29,6 +29,12 @@ related: [project, specification]
 
 ## Entries
 
+### 2026-11-28 Reference checks in the editor
+
+- Trigger: expose broken facsimile and responsibility references in the document check and before saving.
+- Changed: the existing problem list links to unresolved local pointers and explicitly empty reference attributes. Findings are compared with those present on opening. A local reference error keeps new acceptance unavailable in the existing workflow. Saving remains available.
+- Evidence: CLI tests resolve the saved roles and surfaces of the reviewed letter, then locate each affected annotation when both role declarations are removed in memory. A deliberately empty reference remains in the open-work queue. A targeted Chromium check on the same letter verified line links, the distinction between inherited and introduced findings, and the availability of saving.
+
 ### 2026-11-28 Offline return candidate for o_szd.1222
 
 - Trigger: test the return path of one reviewed editor document against its authoritative catalogue record (ADR-010).
