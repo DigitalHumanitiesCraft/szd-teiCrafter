@@ -321,6 +321,88 @@ class ReturnCandidateTests(unittest.TestCase):
             )
             self.assertEqual(report.read_bytes(), original_report)
 
+    def test_manifest_stages_cited_evidence_and_keeps_existing_files(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            staged = root / "staged"
+            staged.mkdir()
+            editor = self._with_provenance()
+            next(editor.iter(TEI + "change")).set("source", "note.json receipt.json")
+            editor_path = root / "editor.tei.xml"
+            editor_path.write_bytes(etree.tostring(editor, encoding="UTF-8"))
+            evidence = {"note.json": b'{"note":true}', "receipt.json": b"{}"}
+            for name, content in evidence.items():
+                (root / name).write_bytes(content)
+            (root / "unrelated.json").write_bytes(b"{}")
+            candidate = staged / "o_szd.1222.candidate.tei.xml"
+            manifest = root / "manifest.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "cases": [
+                            {
+                                "object_id": OBJECT_ID,
+                                "catalogue": str(CATALOGUE),
+                                "editor": str(editor_path),
+                                "out": str(candidate),
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            report = staged / "receipt.json"
+            command = [
+                sys.executable,
+                str(REPO / "tools/build_return_candidate.py"),
+                "--manifest",
+                str(manifest),
+                "--report",
+                str(report),
+                "--stage-evidence",
+            ]
+
+            blocked = subprocess.run(command, capture_output=True, check=False)
+            self.assertEqual(blocked.returncode, 1)
+            self.assertIn(
+                "reserved", json.loads(report.read_bytes())["cases"][0]["error"]
+            )
+            self.assertFalse((staged / "note.json").exists())
+            self.assertFalse(candidate.exists())
+
+            actual_report = root / "report.json"
+            command[-2] = str(actual_report)
+            conflict = subprocess.run(command, capture_output=True, check=False)
+            self.assertEqual(conflict.returncode, 1)
+            self.assertFalse((staged / "note.json").exists())
+            self.assertFalse(candidate.exists())
+            self.assertIn("manifest_sha256", json.loads(report.read_bytes()))
+
+            report.unlink()
+            subprocess.run(command, capture_output=True, check=True)
+            after = json.loads(actual_report.read_bytes())
+            self.assertEqual(after["cases"][0]["status"], "staged")
+            self.assertEqual(
+                after["cases"][0]["evidence_sha256"],
+                {
+                    name: hashlib.sha256(data).hexdigest()
+                    for name, data in evidence.items()
+                },
+            )
+            self.assertEqual(
+                {p.name for p in staged.iterdir()}, {*evidence, candidate.name}
+            )
+            self.assertTrue(
+                all(
+                    (staged / name).read_bytes() == data
+                    for name, data in evidence.items()
+                )
+            )
+            subprocess.run(command, capture_output=True, check=True)
+            self.assertEqual(
+                json.loads(actual_report.read_bytes())["cases"][0]["status"], "reused"
+            )
+
     def test_cli_resumes_identical_candidates_and_rejects_conflicts(self) -> None:
         original = (CATALOGUE.read_bytes(), EDITOR.read_bytes())
         with tempfile.TemporaryDirectory() as scratch:

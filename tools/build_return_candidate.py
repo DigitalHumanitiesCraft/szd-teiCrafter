@@ -229,11 +229,17 @@ def build_candidate(catalogue: Element, editor: Element, object_id: str) -> Elem
     return candidate
 
 
-def _check_relative_evidence(
-    candidate: Element, editor_dir: Path, output_dir: Path
+def _stage_relative_evidence(
+    candidate: Element,
+    editor_dir: Path,
+    output_dir: Path,
+    *,
+    copy_missing: bool,
+    reserved: set[Path],
 ) -> dict[str, str]:
     revision = candidate.find(f"{TEI}teiHeader/{TEI}revisionDesc")
     hashes: dict[str, str] = {}
+    pending: dict[Path, bytes] = {}
     if revision is None:
         return hashes
     tokens = {
@@ -243,8 +249,7 @@ def _check_relative_evidence(
         uri = urlsplit(token)
         if token.startswith("#") or uri.scheme in {"http", "https", "urn"}:
             continue
-        # The return path only reads explicitly cited sibling evidence. A caller
-        # staging in a different directory must keep the same version alongside it.
+        # Only an explicitly cited sibling may follow the candidate.
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", token):
             raise ValueError(f"Unsupported relative revision evidence: {token}")
         source = editor_dir / token
@@ -253,21 +258,26 @@ def _check_relative_evidence(
             source.resolve().parent != editor_dir
             or destination.resolve().parent != output_dir
             or not source.is_file()
-            or not destination.is_file()
+            or source.resolve() in reserved
+            or destination.resolve() in reserved
         ):
-            raise ValueError(
-                f"Stage matching revision evidence beside the return: {token}"
-            )
+            raise ValueError(f"Unavailable or reserved revision evidence: {token}")
         source_bytes = source.read_bytes()
-        if source_bytes != destination.read_bytes():
+        hashes[token] = _hash(source_bytes)
+        if destination.is_file() and destination.read_bytes() == source_bytes:
+            continue
+        if not copy_missing or destination.exists() or destination.is_symlink():
             raise ValueError(
                 f"Stage matching revision evidence beside the return: {token}"
             )
-        hashes[token] = _hash(source_bytes)
+        pending[destination] = source_bytes
+    # Check all destinations before writing any of the missing evidence.
+    for destination, data in pending.items():
+        _publish_once(destination, data, kind="revision evidence")
     return hashes
 
 
-def _publish_once(output: Path, content: bytes) -> bool:
+def _publish_once(output: Path, content: bytes, *, kind: str = "return") -> bool:
     with NamedTemporaryFile(dir=output.parent, delete=False) as stream:
         temporary = Path(stream.name)
         stream.write(content)
@@ -275,7 +285,7 @@ def _publish_once(output: Path, content: bytes) -> bool:
         output.hardlink_to(temporary)
     except FileExistsError:
         if output.read_bytes() != content:
-            raise ValueError(f"Existing return differs: {output}") from None
+            raise ValueError(f"Existing {kind} differs: {output}") from None
         return False
     finally:
         temporary.unlink()
@@ -298,7 +308,14 @@ def _output_path(path: Path) -> Path:
 
 
 def _stage_return(
-    schema: etree.RelaxNG, catalogue: Path, editor: Path, object_id: str, output: Path
+    schema: etree.RelaxNG,
+    catalogue: Path,
+    editor: Path,
+    object_id: str,
+    output: Path,
+    *,
+    copy_evidence: bool = False,
+    reserved: set[Path] | None = None,
 ) -> dict[str, str | dict[str, str]]:
     catalogue_bytes = catalogue.read_bytes()
     editor_bytes = editor.read_bytes()
@@ -306,10 +323,18 @@ def _stage_return(
         _parse(catalogue, catalogue_bytes), _parse(editor, editor_bytes), object_id
     )
     schema.assertValid(candidate)
-    evidence = _check_relative_evidence(
-        candidate, editor.parent.resolve(), output.parent
-    )
     content = etree.tostring(candidate, encoding="UTF-8", xml_declaration=True)
+    if copy_evidence and output.exists() and output.read_bytes() != content:
+        raise ValueError(f"Existing return differs: {output}")
+    if reserved is None:
+        reserved = {catalogue.resolve(), editor.resolve(), output}
+    evidence = _stage_relative_evidence(
+        candidate,
+        editor.parent.resolve(),
+        output.parent,
+        copy_missing=copy_evidence,
+        reserved=reserved,
+    )
     created = _publish_once(output, content)
     return {
         "status": "staged" if created else "reused",
@@ -372,7 +397,12 @@ def _plan_case(row: object, directory: Path) -> tuple[str, Path, Path, Path]:
 
 
 def _run_manifest(
-    schema: etree.RelaxNG, schema_hash: str, manifest: Path, report: Path
+    schema: etree.RelaxNG,
+    schema_hash: str,
+    manifest: Path,
+    report: Path,
+    *,
+    copy_evidence: bool = False,
 ) -> int:
     if report == manifest:
         raise ValueError("The report path must differ from the manifest path")
@@ -395,6 +425,7 @@ def _run_manifest(
     inputs = {path for plan in planned.values() for path in plan[1:3]}
     if report in inputs:
         raise ValueError("The report path must differ from the input paths")
+    reserved = inputs | set(paths) | {manifest, report}
     for index, (object_id, catalogue, editor, output) in planned.items():
         row_result = results[index]
         row_result.update(
@@ -410,7 +441,15 @@ def _run_manifest(
                     "Each case needs its own object ID and a distinct output path"
                 )
             row_result.update(
-                _stage_return(schema, catalogue, editor, object_id, output)
+                _stage_return(
+                    schema,
+                    catalogue,
+                    editor,
+                    object_id,
+                    output,
+                    copy_evidence=copy_evidence,
+                    reserved=reserved,
+                )
             )
         except (OSError, ValueError, etree.Error) as error:
             row_result.update({"status": "blocked", "error": str(error)})
@@ -440,6 +479,11 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument(
+        "--stage-evidence",
+        action="store_true",
+        help="copy missing cited sibling evidence to the candidate directory",
+    )
     args = parser.parse_args()
     single = (args.catalogue, args.editor, args.object_id, args.out)
     if args.manifest is None:
@@ -456,10 +500,16 @@ def main() -> int:
                 _hash(schema_bytes),
                 args.manifest.resolve(),
                 args.report.resolve(),
+                copy_evidence=args.stage_evidence,
             )
         output = _output_path(args.out)
         result = _stage_return(
-            schema, args.catalogue, args.editor, args.object_id, output
+            schema,
+            args.catalogue,
+            args.editor,
+            args.object_id,
+            output,
+            copy_evidence=args.stage_evidence,
         )
     except (OSError, ValueError, etree.Error) as exc:
         parser.exit(1, f"FEHLER: {exc}\n")

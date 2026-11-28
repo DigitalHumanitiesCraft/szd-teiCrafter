@@ -109,4 +109,6 @@ Run `python -m unittest discover -s test -p test_return_candidate.py` from the r
 
 Run real cases with `python tools/build_return_candidate.py --manifest PATH --report PATH`. The `cases` entries give `object_id`, `catalogue`, `editor` and `out`. Relative paths start at the manifest directory. A repeated run returns the same candidate for the same inputs. The report distinguishes staged, reused and blocked items. It is written even when a blocked item produces a nonzero exit.
 
+Add `--stage-evidence` to the single or manifest command to copy cited sibling files into the local staging directory. Matching files are reused. A conflicting file or a path reserved for a manifest, report, input or candidate blocks the case. The candidate is staged only after all cited sibling evidence is available. The report records the evidence hashes.
+
 The configurable browser checks exercise the editor and its fallback schema. The offline return validates against the pinned TEI All schema and checks the research-data boundaries. GAMS ingest and validation against an edition-specific ODD are separate from this return.

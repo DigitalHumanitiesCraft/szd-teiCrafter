@@ -29,6 +29,11 @@ related: [project, specification]
 
 ## Entries
 
+### 2026-11-28 Stage cited evidence with offline TEI returns
+
+- Trigger: remove manual evidence copying when assembling local return batches.
+- Changed: optional evidence staging copies only the sibling files cited by the incoming revision. Existing evidence must match byte for byte. The batch report binds the evidence by hash. The partial return for object 143 staged into an empty directory and reused the same candidate on retry. Its candidate and evidence hashes matched the previous verified return.
+
 ### 2026-11-28 Reference checks in the editor
 
 - Trigger: expose broken facsimile and responsibility references in the document check and before saving.
