@@ -6,7 +6,7 @@ project:
 status: draft
 language: en
 created: 2026-10-30
-updated: 2026-10-31
+updated: 2026-12-12
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -67,7 +67,7 @@ The browser check covers these categories, each with real pointer and keyboard a
 
 - The text view rebuilds its decorations from the whole text on every edit. Typing in the largest works is not yet timed in the text view.
 - The mark card on pointer hover and the page divider click are only seen in screenshots, while Enter on a mark and the facsimile following the caret are driven.
-- Saving a malformed document is not driven, although ADR-008 promises that saving works in every state. The download run makes the text malformed only after its last save, and every other run saves well-formed text.
+- Chromium saves malformed XML with mixed line endings unchanged through a simulated file handle. This does not test a real file picker or every invalid download.
 - Reading at 200 percent page zoom is not automated, see below.
 - The narrow check buttons, which show the same icon in their ok state (see [design](design.md#open-questions)), are only seen in the screenshots.
 - Overwrite protection by modification time is checked with a stubbed handle, and a file replaced with identical bytes and an earlier time stays outside it by design. The real permission prompt of the browser is not driven, so the order of permission and comparison is proved only on the stub.
@@ -94,7 +94,7 @@ The browser check covers these categories, each with real pointer and keyboard a
 ## How to run
 
 ```
-python -m http.server 8000 --directory docs   # in the repository root
+python -m http.server 8000 --bind 127.0.0.1 --directory docs   # in the repository root
 cd test && npm install && npx playwright install chromium   # once
 npm run check                        # in test/, unit tests first, BASE_URL overrides the address
 ```
@@ -103,7 +103,15 @@ The check needs network access to GAMS and lobid.org and exits non-zero on any f
 
 With `SHOTS_DIR` set it writes screenshots for the visual review, namely the comparison view and the conflict state in dark and light, the overwrite question in light, the mixed-ending error jump, the malformed document after an accepted one and the gap note in the menu in dark, and the states start, docs (the open document list), ready and accepted, each in dark and light at 1440 and at 900 px width.
 
+## Local references
+
+[The browser check in the editor](../docs/js/tei.js) inspects well-formed XML. A present `pb/@facs` must name one unique local surface. Other local facsimile pointers can also name zones. Responsibility tokens must resolve to unique local declarations in `titleStmt/respStmt`. Empty `@ref` values produce warnings. Missing `pb/@facs` and nonempty register values are not checked here. Existing and new errors both count against a new acceptance. A stored approval is not a fresh check. Neither save nor download requires a clean result.
+
+Unit tests exercise the diagnostics. The November browser observation in the [journal](journal.md) is separate from the automated browser suite. Neither this diagnostic nor the offline checks below resolve arbitrary cross-file fragments, `xml:base`, `@next` chains or external registers.
+
 ## Offline TEI return
+
+Requirements: Python with `lxml` and a local catalogue checkout at `../SZD-split` or `SZD_SPLIT_ROOT`. The [return builder](../tools/build_return_candidate.py) rejects duplicate IDs and requires a local surface for each text page break. It checks role and change pointers, revision authors and selected local `@corresp` and `@source` targets. Preservation compares canonical XML for text and facsimile, not whole-file bytes or the correctness of the image assignment.
 
 Run `python -m unittest discover -s test -p test_return_candidate.py` from the repository root. The return tests exercise the catalogue and editor authority split, schema validation, preserved facsimile and reading text, and changed and repeated inputs. Revision history can travel with an unapproved working copy. Local `@change`, `@who`, `@facs` and related pointers are checked. Linked JSON evidence is bound to the result. An incoming document approval or an ambiguous catalogue identifier blocks the affected return.
 

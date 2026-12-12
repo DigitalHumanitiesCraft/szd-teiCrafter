@@ -6,7 +6,7 @@ project:
 status: active
 language: en
 created: 2026-10-30
-updated: 2026-11-10
+updated: 2026-12-12
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -101,7 +101,7 @@ An adversarial review of the save path on 2026-10-30 found data-loss and corrupt
 
 The save confirmation names the working state since 2026-10-31, and a document changed since its acceptance is saved as in progress.
 
-Open: a browser case for saving a malformed document, see [testing](testing.md#gaps), and the operator acceptance in the trial run.
+The automated malformed-save case uses a simulated file handle. Operator acceptance in the trial run remains open, see [testing](testing.md#gaps).
 
 ### S3 Collections and project page
 
@@ -185,6 +185,6 @@ These items are accepted as direction and not yet placed in a milestone.
 - Whether the narrow view gets a switch between text and facsimile, proposed by the usability review because stacked panes separate a passage from its image, before S5.
 - Whether auto-closing tags stay, since the base requires that typing inserts exactly the typed characters, before S5.
 - The text view was decided by the Human User on 2026-10-30 and built as ADR-012. Its remaining form questions are the resume steps above.
-- The merge of the SZD-split header with the body corrected here, and where it runs, depends on SZD-split and the project ODD (ADR-010).
+- The [offline return](testing.md#offline-tei-return) combines catalogue and editor material. Project ODD validation and delivery to GAMS remain open (ADR-010).
 - Whether acceptance requires the project schema once it exists, or whether a result against the TEI All fallback still suffices (ADR-014).
 - Whether derivations stay build-free with vendored bundles or move to the Vite stack of the base, before S6. ADR-003 keeps both open.

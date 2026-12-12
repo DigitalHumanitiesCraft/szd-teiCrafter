@@ -6,7 +6,7 @@ project:
 status: draft
 language: en
 created: 2026-10-30
-updated: 2026-11-16
+updated: 2026-12-12
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -31,7 +31,7 @@ related: [specification, data, design]
 
 # Project
 
-teiCrafter SZD is a browser editor in which a researcher corrects and annotates the TEI of documents from the Stefan Zweig Digital collections next to their facsimile. It is developed as the working editor of that project and is the first lean derivation that tests whether teiCrafter can be adapted to one edition through a single configuration file.
+teiCrafter SZD is a browser editor in which a researcher corrects and annotates the TEI of documents from the Stefan Zweig Digital collections next to their facsimile. It is developed as the working editor of that project and is a lean derivation that tests whether teiCrafter can be adapted to one edition through a single configuration file.
 
 ## Data basis
 
@@ -56,7 +56,7 @@ The editor is also a case for the operator's research on agent-based edition wor
 | Agent with tool | agent | editor actions | editor checks, then a person |
 | Agent directly in TEI | agent | agent | shared check, then a person |
 
-The agent run of 2026-10-31 compared the last two (ADR-015). On the calibration letter four agents agreed on all but three marks, which shows stability under one model, rule set and source set, not correctness. A person's review of the proposals (ADR-016) is the next evidence, and an agent run on the Hersch data with review in its curation frontend would carry the comparison back to the original experiment, subject to the co-author's consent.
+The agent run of 2026-10-31 compared the last two (ADR-015). On the calibration letter four agents agreed on all but three marks, which shows stability under one model, rule set and source set, not correctness. The [review record](../evidence/review/o_szd.1222/README.md) distinguishes individual decisions on disputed passages from a group confirmation of the rest. It provides no independent accuracy estimate. An agent run on the Hersch data with review in its curation frontend would carry the comparison back to the original experiment, subject to the co-author's consent.
 
 ## What the project has learned
 
@@ -75,7 +75,7 @@ Two sibling projects drew the same core lesson independently of this one, namely
 - Persons: entries of the Stefan Zweig Digital person index in `persName/@ref`, GND URIs for persons outside it.
 - Versioning and exchange: Git, with research data under `docs/data/` kept byte-exact (no line-ending conversion).
 
-Each standard keeps the edited files usable outside the editor. A file saved by the editor stays plain TEI that any XML tool reads, and the facsimile and person links resolve without it.
+The saved file remains plain TEI. Resolving facsimile and person references outside the editor requires the corresponding services or register and knowledge of the reference forms used in the edition.
 
 ## Technical realisation
 

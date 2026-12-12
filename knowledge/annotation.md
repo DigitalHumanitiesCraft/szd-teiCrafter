@@ -4,7 +4,7 @@ The rules by which persons, places, organisations and dates are marked in the tr
 
 ## Scope
 
-The rules apply inside `text/body`, enclosures and poems included. The header, including `correspDesc`, belongs to SZD-split and stays untouched. Annotation inserts markup only: every character of the transcription, HTR marker syntax included, stays where it is, so removing the inserted tags gives back the file byte for byte.
+These entity rules apply inside `text/body`, including enclosures and poems. Inserting entity markup preserves the transcription, including HTR markers. Separate HTR actions can remove marker syntax. Catalogue metadata belongs to SZD-split. Accepting a proposal can add role declarations in the header. The [local reference check](testing.md#local-references) does not verify membership in the SZD register.
 
 A name is marked for what the passage refers to. When the evidence does not settle which entity that is, for instance two register candidates that the letter does not tell apart, the mark stays without `@ref` and the candidates go into the record of the decision.
 

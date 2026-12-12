@@ -1,8 +1,8 @@
 # Probelauf teiCrafter SZD
 
-Diese Skripte simulieren ein kleines Editionsprojekt auf deinem Rechner, im von Git ignorierten Ordner `trial-run/` dieses Repositorys. Du arbeitest wie ein Teammitglied mit einer eigenen Arbeitskopie, nimmst einen neuen Brief aus der szd-htr-Pipeline auf, bearbeitest ihn im Editor, speicherst ihn und gibst ihn über Git ab. Eine simulierte Kollegin arbeitet parallel an einem anderen Brief. Nichts davon verlässt den Rechner, und das Repository selbst wird nur gelesen.
+Diese Skripte simulieren ein kleines Editionsprojekt auf deinem Rechner, im von Git ignorierten Ordner `trial-run/` dieses Repositorys. Du arbeitest wie ein Teammitglied mit einer eigenen Arbeitskopie, nimmst einen neuen Brief aus der szd-htr-Pipeline auf, bearbeitest ihn im Editor, speicherst ihn und gibst ihn über Git ab. Eine simulierte Kollegin arbeitet parallel an einem anderen Brief. Die Git-Abgabe bleibt lokal. Für IIIF-Bilder und GND-Abfragen kann der Browser externe Dienste aufrufen.
 
-Der Probelauf ist zugleich die Abnahme der Meilensteine S1 und S2 im Plan von `szd-teiCrafter`.
+Der Probelauf dient zur Prüfung der Meilensteine S1 und S2. Erst die Auswertung entscheidet über die Abnahme.
 
 ## Was wo liegt
 
@@ -16,11 +16,11 @@ Der Probelauf ist zugleich die Abnahme der Meilensteine S1 und S2 im Plan von `s
 | `tools/trial-run/start.ps1` | startet den Editor auf http://localhost:8001/ |
 | `tools/trial-run/colleague-works.ps1` | lässt die Kollegin einen anderen Brief bearbeiten und abgeben |
 
-Alle Befehle unten laufen in PowerShell im Wurzelordner des Repositorys. Befehle mit `git -C trial-run\ich` wirken in deiner Arbeitskopie. Vor dem ersten Schritt baut `.\tools\trial-run\setup.ps1` den Probelauf auf. Für den Editor brauchst du Chrome oder Edge, weil nur diese Browser direkt in eine Datei zurückschreiben.
+Alle Befehle unten laufen in PowerShell im Wurzelordner des Repositorys. Befehle mit `git -C trial-run\ich` wirken in deiner Arbeitskopie. Vor dem ersten Schritt baut `.\tools\trial-run\setup.ps1` den Probelauf auf. Für den Editor brauchst du Chrome oder Edge, weil nur diese Browser direkt in eine Datei zurückschreiben. Das Startskript öffnet den Standardbrowser.
 
 ## 1. Daten hineingeben
 
-Neue Dokumente kommen aus der szd-htr-Pipeline. Das Skript trägt den Brief in die Auswahlliste ein, kopiert ihn byte-genau, vermerkt Herkunft und Prüfsumme in `docs/data/IMPORT.md` und baut die Dokumentliste neu.
+Der Beispielbrief ist seit `2426062` bereits eingetragen. Überspringe den folgenden Importblock, wenn er in der Arbeitskopie vorhanden ist. Neue Dokumente kommen aus der szd-htr-Pipeline. Das Skript trägt den Brief in die Auswahlliste ein, kopiert ihn byte-genau, vermerkt Herkunft und Prüfsumme in `docs/data/IMPORT.md` und baut die Dokumentliste neu.
 
 ```
 .\tools\trial-run\import-document.ps1 -ObjektId o_szd.1207 -Sammlung korrespondenzen -Grund "Letter for the trial run"
@@ -39,7 +39,7 @@ git -C trial-run\ich commit -m "Import o_szd.1207 for the trial run"
 
 Der Browser öffnet den Editor. Das Fenster mit dem Befehl bleibt offen, solange du arbeitest, und Strg+C beendet den Editor.
 
-Damit das Speichern in deine Arbeitskopie zurückschreibt, öffnest du die Datei selbst über den Ordner-Knopf oben rechts, hier `trial-run\ich\docs\data\korrespondenzen\o_szd.1207.tei.xml`. Über die Dokumentliste geöffnete Briefe speichert der Browser nur als Download.
+Damit das Speichern in deine Arbeitskopie zurückschreibt, öffnest du die Datei selbst über den Ordner-Knopf oben rechts, hier `trial-run\ich\docs\data\korrespondenzen\o_szd.1207.tei.xml`. Über die Dokumentliste geöffnete Briefe lassen sich je nach Browser an einem gewählten Ort oder als Download speichern.
 
 ## 3. Bearbeiten
 
@@ -87,19 +87,19 @@ Git führt beide Arbeiten zusammen, weil ihr an verschiedenen Briefen gearbeitet
 
 ## 7. Wohin die Daten am Ende gehen
 
-Im Probelauf endet die Abgabe in `server.git`, das GitHub vertritt. Im echten Projekt ist das das Repository `DigitalHumanitiesCraft/szd-teiCrafter`. Der korrigierte Brieftext soll später mit dem Kopf aus SZD-split zusammengeführt und gegen die Projekt-ODD validiert werden, bevor er nach GAMS geht. Diese Zusammenführung ist noch nicht gebaut (ADR-010).
+Im Probelauf endet die Abgabe in `server.git`, das GitHub vertritt. Im echten Projekt ist das das Repository `DigitalHumanitiesCraft/szd-teiCrafter`. Die [lokale Rückgabe](../../knowledge/testing.md#offline-tei-return) verbindet Brieftext und Katalogkopf und prüft gegen TEI All. Projekt-ODD und GAMS-Übernahme bleiben offen.
 
 ## 8. Vorschläge der Agenten prüfen
 
 Am 31. Oktober 2026 haben vier LLM-Agenten neun Dokumente annotiert. Ihre Ergebnisse liegen unter `evidence\annotation\` dieses Repositorys, je Agent ein Ordner (`direkt-a`, `direkt-b`, `browser`, `hybrid`) mit der annotierten Kopie, einer Vorschlagsdatei `<id>.vorschlaege.json`, einer Tabelle der Entscheidungen und einem Protokoll. Den Brief `o_szd.1222` haben alle vier bearbeitet, du kannst die vier Fassungen also nacheinander prüfen und vergleichen.
 
-1. Den Probelauf mit `.\tools\trial-run\setup.ps1 -Neu` auf den aktuellen Stand bringen, denn erst dieser Stand kennt den Prüfmodus, und mit `.\tools\trial-run\start.ps1` den Editor öffnen.
+1. Öffne den Editor mit `.\tools\trial-run\start.ps1`. Ein Neuaufbau verwirft den bisherigen Probelauf.
 2. Über „Dokumente“ den Brief wählen, etwa `o_szd.1222`.
 3. Den Vorschlagsknopf in der Kopfzeile, neben „Datei öffnen“, drücken und zum Beispiel `evidence\annotation\hybrid\o_szd.1222.vorschlaege.json` wählen. Die Vorschläge erscheinen violett, der Text bleibt unverändert.
 4. Mit F8 von Vorschlag zu Vorschlag gehen. Die Karte zeigt, was der Agent vorschlägt, worauf er sich stützt und wo er zweifelt. Enter nimmt an, Entf lehnt ab, „Ändern“ öffnet den Dialog, und was du dort einträgst, gilt als deine eigene Annotation.
 5. Danach das TEI speichern und mit dem zweiten neuen Knopf das Prüfprotokoll `<id>.pruefung.json` neben die Vorschlagsdatei legen.
 
-Angenommene Vorschläge tragen im TEI `@resp` mit dem Agenten und deiner Prüfung. Der so geprüfte Brief `o_szd.1222` soll die erste von einem Menschen geprüfte Referenz werden, an der sich die Agenten messen lassen. Die Stellen, die der Hybrid-Agent selbst für unsicher hielt, stehen am Ende seines `protokoll.md`.
+Bei angenommenen Vorschlägen nennt `@resp` die Rollen für Vorschlag und Prüfung. Das [Prüfprotokoll](../../evidence/review/o_szd.1222/README.md) unterscheidet Einzelentscheidungen von der Sammelbestätigung. Die Annahmequote misst keine Genauigkeit. Die unsicheren Stellen stehen am Ende von `protokoll.md`.
 
 ## Von vorn anfangen
 

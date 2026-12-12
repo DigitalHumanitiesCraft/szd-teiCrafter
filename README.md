@@ -30,8 +30,9 @@ exchanges the results by commit and push.
   and the review in `@resp`, and the decisions can be saved as a review log.
 - Checks well-formedness while typing and validates in the browser against the strictest schema
   configured in `docs/js/source.js`, today TEI All (P5 4.11.0) as the fallback until the project schema
-  exists. Validation runs in the background, so the editor never freezes. Each error links to its line, and Git conflict markers are explained as two versions of a
+  exists. Schema validation runs in a worker. Each error links to its line, and Git conflict markers are explained as two versions of a
   passage.
+- Checks [selected references in the open document](knowledge/testing.md#local-references). Errors prevent a new acceptance, not saving. A nonempty register link is not proof of identity.
 - Shows the working state of the document, from in progress (with its reason) to ready for
   acceptance and accepted. Accepting writes `revisionDesc/@status="approved"` and a dated `change`
   into the TEI. A document saved after a change since its acceptance is stored as in progress
@@ -46,20 +47,20 @@ exchanges the results by commit and push.
 ## Working as a team member
 
 1. Clone the repository and serve its `docs/` folder, for instance with
-   `python -m http.server 8000 --directory docs` in the repository root, then
-   open http://localhost:8000/ in Chrome or Edge.
+   `python -m http.server 8000 --bind 127.0.0.1 --directory docs` in the repository root, then
+   open http://127.0.0.1:8000/ in Chrome or Edge.
 2. Set your code with the „Kürzel“ button, a short pseudonym such as `E01` that the project
    team maps to you, never your real name. Each save then records it with the date in the file
    (ADR-018 in `knowledge/specification.md`).
 3. Find a document with the document list. To save into your clone, open the file itself with
    the open button from `docs/data/<collection>/` of your clone; a document chosen from the list is
    saved by download or to a chosen file.
-4. Edit and annotate. Save with Ctrl+S at any point, also in an unfinished state; the status line
-   names the state the file was saved in.
+4. Edit and annotate. Save with Ctrl+S even when unfinished. A file write reports the working state.
+   A download confirms handoff to the browser, not a completed disk write.
 5. Check your changes with `git diff`, commit them with a message naming the document, and push.
    Pull before you start the next document, so that a colleague's commits arrive first. If a pull
    changed the file you have open, the editor asks before overwriting it.
-6. When a document is free of open spots and valid, accept it and save. After commits that change
+6. Check accuracy against the facsimile. Once valid and free of open spots and reference errors, accept and save. After commits that change
    a document's state, rebuild the document list with `node tools/build-document-index.mjs` and
    commit `docs/data/index.json` with them.
 

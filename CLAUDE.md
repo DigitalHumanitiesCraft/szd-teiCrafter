@@ -25,7 +25,7 @@ Read `knowledge/INDEX.md` at every session start, then the beginning of `knowled
 - Keep edition specifics in `docs/js/source.js` and the annotation actions in `docs/data/actions.json`. A generic module that needs to know about Stefan Zweig Digital is a design error, report it.
 - Place a change in the module that owns it. The module map in ADR-002 of `knowledge/specification.md` is the one list of module responsibilities; update it when a responsibility moves.
 - Edits the application makes go through `editor.replace` or `editor.dispatch`, which mark them as application edits. The text view refuses every other command that changes the text unless it is typing, pasting, dropping, replacing or deleting.
-- Never alter research data beyond the requested edit. Saving must keep every untouched byte, and the browser check proves it.
+- Never alter research data beyond the requested edit. Saving must keep every untouched byte. Browser checks cover specific inputs and allow intended header edits.
 - No volatile numbers in this file or in `knowledge/`. Future work goes to `knowledge/plan.md`.
 
 ## Design principles
@@ -52,9 +52,10 @@ Check available tools, runtimes and network access before dependent steps, and n
 
 ### Commands
 
-- Serve: `python -m http.server 8000 --directory docs` in the repository root. `docs/` is the application and the GitHub Pages root; nothing outside it is served.
+- Serve: `python -m http.server 8000 --bind 127.0.0.1 --directory docs` in the repository root. `docs/` is the application and the GitHub Pages root; nothing outside it is served.
 - Syntax: `node --check docs/js/<module>.js` for every changed module.
 - Browser check: `npm run check` in `test/` with the server running, required before each commit that changes behaviour. It takes about three minutes and fails first when `docs/data/index.json` is stale.
+- The [offline return tests](knowledge/testing.md#offline-tei-return) run separately from the browser check.
 - Size check: `npm run size` in `test/` with the server running, after a change that affects checking, validation or the text view; it is the source of the limits in NFR-05.
 - Trial run: `tools/trial-run/setup.ps1` builds a local team sandbox under the ignored `trial-run/`, the guide is `tools/trial-run/README.md`.
 - Agent copies: `node tools/check-annotated-copy.mjs <file>` with the server running checks an annotated copy against its original.

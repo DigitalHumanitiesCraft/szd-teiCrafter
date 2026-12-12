@@ -7,7 +7,7 @@ status: draft
 language: en
 version: 0.1
 created: 2026-10-30
-updated: 2026-11-06
+updated: 2026-12-12
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -18,12 +18,12 @@ template:
   version: 0.4
   url: https://dhcraft.org/Promptotyping/promptotyping-document/index
   alias: https://dhcraft.org/Promptotyping/#promptotyping-document-index
-related: [project, specification, data, design, testing, plan, journal]
+related: [project, specification, data, annotation, design, testing, plan, journal]
 ---
 
 # Index
 
-This knowledge base describes teiCrafter SZD, a browser editor for TEI documents of the Stefan Zweig Digital collections with an IIIF facsimile beside the source, and the first lean derivation of teiCrafter. The shared document schema version is kept here once (`version` above), and the other documents inherit it.
+This knowledge base describes teiCrafter SZD, a browser editor for TEI documents of the Stefan Zweig Digital collections with an IIIF facsimile beside the source, and a lean derivation of teiCrafter. The shared document schema version is kept here once (`version` above), and the other documents inherit it.
 
 ## Documents
 
@@ -48,7 +48,7 @@ The action layer is [CLAUDE.md](../CLAUDE.md) in the repository root.
 - `tools/` holds the Node scripts that import the working set and build the document and person indexes, the check of agent-annotated copies, and under `tools/trial-run/` the scripts and guide of the local trial run, whose sandbox lies in the ignored folder `trial-run/`.
 - `evidence/` holds the frozen results of the agent runs and of the reviews, each folder with a checksum manifest, see `evidence/README.md`.
 - `docs/vendor/` and `docs/schemas/` hold vendored third-party code and the TEI schema, each with its `NOTICE.md`.
-- `test/` holds the browser check and its only dependency.
+- `test/` holds JavaScript unit and browser checks, the size check and the separate Python return tests.
 
 ## Reading paths
 
@@ -124,4 +124,4 @@ The selection of documents imported from szd-htr into this repository, about ten
 
 ### Working state
 
-Where a document stands on the way to finished, from not well-formed through well-formed, valid and free of open spots to accepted. Saving is possible in every state, and the state is shown. Only in progress and accepted are stored, in `revisionDesc/@status`, and the steps between are computed by the editor. A document saved after a change since its acceptance is stored as in progress again, see ADR-006, ADR-008 and ADR-011 in the specification.
+Where a document stands on the way to finished, from not well-formed through well-formed, valid and free of open spots to accepted. Saving is possible in every state, and the state is shown. Only in progress and accepted are stored, in `revisionDesc/@status`, and the steps between are computed by the editor. A document saved after a change since its acceptance is stored as in progress again, see ADR-006, ADR-008 and ADR-011 in the specification. Local reference errors prevent a new acceptance. The document list reads indexed status without rechecking each file.

@@ -9,7 +9,7 @@ method:
 status: active
 language: en
 created: 2026-10-30
-updated: 2026-11-16
+updated: 2026-12-12
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 template:
@@ -24,10 +24,14 @@ related: [project, specification]
 
 ## Open
 
-- The project is called „the first lean derivation“ of teiCrafter in [project](project.md) and [INDEX](INDEX.md), while project.md calls the Wenzelsbibel editor „the first, larger derivation“. Which derivation counts as the first is ambiguous and needs one wording.
-- ADR-018, the pseudonymous editor recorded on saving, chosen in the session of 2026-11-06, has no journal entry. The transition is to be recorded from its commits.
+No outstanding wording or journal corrections. Editorial decisions remain in the [plan](plan.md#open-decisions-and-dependencies).
 
 ## Entries
+
+### 2026-12-12 Scope of checks and derivation terminology
+
+- Clarified the distinction between browser diagnostics, acceptance and offline return. The index and charter describe a lean derivation without claiming chronological precedence.
+- Retrospective for ADR-018: on 2026-11-06, commit `b623fd2` introduced pseudonymous attribution on saving. The browser case checks the declaration and dated revision. This records work without deciding who may approve it.
 
 ### 2026-11-28 Stage cited evidence with offline TEI returns
 
