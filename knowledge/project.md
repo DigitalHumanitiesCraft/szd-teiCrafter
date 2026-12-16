@@ -36,7 +36,7 @@ teiCrafter SZD is the tool of the Stefan Zweig Digital edition, a browser editor
 
 This repository holds the original of the editor. It began as a small editor on freely licensed material, so that it could be shown and discussed without rights questions, and it is online in its state of 2026-12-12. The teiCrafter repository imported exactly this state (commit `2db102b`) as the starting state of its editor core and develops it there. The Wenzelsbibel editor, which also started from a copy of this editor, stays a separate product.
 
-The operator decided on 2026-12-16 that there is one editor. The core becomes general, the SZD edition is separated from it, and this repository then takes over the separated core as a copy with version and hash list. It keeps only its edition, namely the source configuration, the action registry, the registers, the data, the annotation rules, the evidence, the tests of the edition and the trial with the partners. The takeover follows the separation in the core (step A of its plan) and comes before its version 1.0, and the operator accepts the editor once, on that new state.
+The operator decided on 2026-12-16 that there is one editor. The core becomes general, the SZD edition is separated from it, and this repository then takes over the separated core as a copy with version and hash list. It keeps only its edition, namely the source configuration, the action registry, the registers, the data, the annotation rules, the evidence, the tests of the edition and the trial with the partners. The takeover follows version 0.2.0 of the core, in which the SZD edition is separated and kept as the larger test edition of the core, and comes before version 1.0. The documents keep their paths under `docs/data/`, and the operator accepts the editor once, on that new state.
 
 Today the takeover has not happened. This repository still holds the whole editor in its state of 2026-12-12, and until the takeover no interface or generic code is developed here. The order of the work is in [plan](plan.md).
 
@@ -52,7 +52,7 @@ The machine transcription is shown as it is. The editor marks nothing as reviewe
 
 ## Research use
 
-The editor is also a case for the operator's research on agent-based edition workflows, continuing the experiment on the writings of Jeanne Hersch reported in the SIDE contribution the operator is writing with a co-author from the Zentralbibliothek Zürich. That contribution divides entity annotation between deterministic rules, an AI agent and a person's verification. teiCrafter SZD adds the tool as a further variable, which turns the division into configurations that can be compared.
+The editor is also a case for the operator's research on agent-based edition workflows, continuing the experiment on the writings of Jeanne Hersch reported in a paper on agent-based edition workflows that the operator is writing with a co-author from the Zentralbibliothek Zürich. That paper divides entity annotation between deterministic rules, an AI agent and a person's verification. teiCrafter SZD adds the tool as a further variable, which turns the division into configurations that can be compared.
 
 | Configuration | Decides | Writes the markup | Checks |
 |---|---|---|---|

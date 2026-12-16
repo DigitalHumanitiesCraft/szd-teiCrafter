@@ -22,7 +22,7 @@ Read `knowledge/INDEX.md` at every session start, then the beginning of `knowled
 
 - Open points: read `## Open` at the top of `knowledge/journal.md` at session start, verify source and target of every point used, integrate durable content first, then remove the point from `## Open`.
 - Journal: one entry per coherent transition with the fields that have content. Status, open tasks and detailed results belong in their own documents.
-- Until the takeover of the teiCrafter core, develop no interface or generic code here. Work on the edition, its data, rules, evidence and tests, and record a generic need under the needs of the edition for the core in `knowledge/plan.md`.
+- Until the takeover of the teiCrafter core, develop no interface or generic code here. Work on the edition, its data, rules, evidence and tests, and raise a generic need with the core as an item in `## Open` of its journal (`knowledge/plan.md` links its list).
 - Keep edition specifics in `docs/js/source.js` and the annotation actions in `docs/data/actions.json`. A generic module that needs to know about Stefan Zweig Digital is a design error, report it.
 - Place a change in the module that owns it. The module map in ADR-002 of `knowledge/specification.md` is the one list of module responsibilities; update it when a responsibility moves.
 - Edits the application makes go through `editor.replace` or `editor.dispatch`, which mark them as application edits. The text view refuses every other command that changes the text unless it is typing, pasting, dropping, replacing or deleting.

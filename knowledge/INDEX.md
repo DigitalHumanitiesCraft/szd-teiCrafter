@@ -32,14 +32,14 @@ This knowledge base describes teiCrafter SZD, the tool of the Stefan Zweig Digit
 | [specification](specification.md) | Specification | What must the editor do, which decisions shape it, and which part is general and which belongs to the edition? | when a requirement or decision changes |
 | [data](data.md) | Material | What do the documents, the facsimile service, the registers and the GND deliver? | when a source or the encoding changes |
 | [annotation](annotation.md) | Domain knowledge, editorial rules | How are persons, places, organisations and dates marked, with which references? | when an annotation rule or reference form changes |
-| [design](design.md) | Design | How does the interface look and behave, and what has the Human User required of it? | when the design system, an interaction pattern or a requirement's status changes |
+| [design](design.md) | Design | How does the interface look and behave, and what has the operator required of it? | when the design system, an interaction pattern or a requirement's status changes |
 | [testing](testing.md) | Quality assurance | What is checked, how, and what stays unchecked? | when a check is added or its scope changes |
 | [plan](plan.md) | Planning | What comes next up to the takeover of the core, the acceptance and the partner trial? | when a step is accepted, done or reordered |
 | [journal](journal.md) | Provenance and open points | What is open, and what was decided, corrected or changed, and why? | at session start and after each coherent transition |
 
 The action layer is [CLAUDE.md](../CLAUDE.md) in the repository root.
 
-In specification, design and testing the sections general to the editor stand as one block before the sections of the SZD edition, so that the takeover of the core can replace the general block ([plan](plan.md#2-take-over-the-core)).
+In specification, design and testing the sections general to the editor stand as one block before the sections of the SZD edition, and the takeover replaces the general requirements one by one through the [table of the takeover](specification.md#takeover-of-the-general-requirements), while the rules of the edition named in general requirements stay in the edition half ([plan](plan.md#taking-over-the-core)).
 
 ## Storage zones
 
@@ -92,7 +92,7 @@ Stefan Zweig Digital, the digital edition of the Literaturarchiv Salzburg whose 
 
 ### Takeover
 
-The step in which this repository replaces its generic code by a copy of the teiCrafter core with version and hash list and keeps only its edition ([plan](plan.md#2-take-over-the-core)).
+The step in which this repository replaces its generic code by a copy of the teiCrafter core with version and hash list and keeps only its edition ([plan](plan.md#taking-over-the-core)).
 
 ### teiCrafter core
 
@@ -100,4 +100,4 @@ The editor core developed in the teiCrafter repository from the state of this ed
 
 ### Working state
 
-Where a document stands on the way to finished, from not well-formed through well-formed, valid and free of open spots to accepted. Saving is possible in every state, and the state is shown. Only in progress and accepted are stored, in `revisionDesc/@status`, and the steps between are computed by the editor. A document saved after a change since its acceptance is stored as in progress again, see ADR-006, ADR-008 and ADR-011 in the specification. Local reference errors prevent a new acceptance. The document list reads indexed status without rechecking each file.
+Where a document stands on the way to finished, from not well-formed through well-formed, valid and free of open work to accepted. Saving is possible in every state, and the state is shown. Only in progress and accepted are stored, in `revisionDesc/@status`, and the steps between are computed by the editor. A document saved after a change since its acceptance is stored as in progress again, see ADR-006, ADR-008 and ADR-011 in the specification. Local reference errors prevent a new acceptance. The document list reads indexed status without rechecking each file.

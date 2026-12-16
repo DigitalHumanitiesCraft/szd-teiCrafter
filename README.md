@@ -15,7 +15,7 @@ stays in its state of 12 December 2026.
 ## What it does
 
 - Lists the documents of the repository by collection (correspondence, life documents, works,
-  essay files) in a searchable dialog with title, object id, shelf mark, pages, open spots and
+  essay files) in a searchable dialog with title, object id, shelf mark, pages, open work and
   working state. The editor starts empty and offers to open a TEI file or a document of the
   list; `?doc=data/o_szd.1222.tei.xml` opens the example letter directly. An opened
   document starts at its first page break.
@@ -66,7 +66,7 @@ stays in its state of 12 December 2026.
 5. Check your changes with `git diff`, commit them with a message naming the document, and push.
    Pull before you start the next document, so that a colleague's commits arrive first. If a pull
    changed the file you have open, the editor asks before overwriting it.
-6. Check accuracy against the facsimile. Once valid and free of open spots and reference errors, accept and save. After commits that change
+6. Check accuracy against the facsimile. Once valid and free of open work and reference errors, accept and save. After commits that change
    a document's state, rebuild the document list with `node tools/build-document-index.mjs` and
    commit `docs/data/index.json` with them.
 

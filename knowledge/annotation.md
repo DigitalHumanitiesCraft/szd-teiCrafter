@@ -36,7 +36,7 @@ A name is marked for what the passage refers to. When the evidence does not sett
 - A person named through another, such as `Mrs Meyer Cohen`, is marked on the name as written and linked to the person meant.
 - A person's name standing for a work (`Erasmus` and `Maria Stuart` as Zweig's books) is not a person and waits for the works stage. The person index lists several such names, so a register hit alone does not decide.
 - `@ref` points to the SZD person index as `#SZDPER.n`. A person outside the index gets the GND as `http://d-nb.info/gnd/ID`, check character in upper case.
-- A person who cannot be identified stays without `@ref`. That counts as an open spot and blocks acceptance until someone links it or decides otherwise.
+- A person who cannot be identified stays without `@ref`. That counts as open work and blocks acceptance until someone links it or decides otherwise.
 
 ## Organisations
 
@@ -44,7 +44,7 @@ A name is marked for what the passage refers to. When the evidence does not sett
 - A generic word (`die Kultusgemeinde`, `den Verlag`) is marked only where the context makes one body unambiguous.
 - A hotel is marked only where it acts as a body. As an address or place of stay it is not marked in this stage.
 - A periodical named as a title waits for the works stage. Ships and telegram addresses are not marked.
-- `@ref` is the GND of the entry in the SZD organisation index, or `https://gams.uni-graz.at/o:szd.organisation#SZDORG.n` for an entry without a GND, then the GND for a body outside the index. Without either it is an open spot like a person.
+- `@ref` is the GND of the entry in the SZD organisation index, or `https://gams.uni-graz.at/o:szd.organisation#SZDORG.n` for an entry without a GND, then the GND for a body outside the index. Without either it is open work like a person.
 - Of competing GND records, the one whose dates cover the time of the document is chosen.
 
 ## Places
@@ -54,7 +54,7 @@ A name is marked for what the passage refers to. When the evidence does not sett
 - A place is linked for what is meant. `Amerika` for the United States is linked to the United States, and the doubt goes into the record of the decision.
 - `@ref` holds the GND and, where known, GeoNames, separated by a space: `http://d-nb.info/gnd/4066009-6 http://www.geonames.org/2761367` for Wien. The GeoNames id is taken from the `sameAs` of the GND record at lobid-gnd, which gives it as `https://sws.geonames.org/ID`, and written in the form of the holdings. The holdings have no place index and only one written rule, GeoNames, so both links are kept until SZD decides.
 - A place without a GND record gets GeoNames alone. Of a geographic record and the record of the administrative body, the geographic one is chosen unless the body is meant.
-- A place that cannot be identified stays without `@ref` and counts as an open spot.
+- A place that cannot be identified stays without `@ref` and counts as open work.
 
 ## Dates
 
@@ -62,12 +62,12 @@ A name is marked for what the passage refers to. When the evidence does not sett
 - The value is ISO 8601 in `@when` (`1931`, `1931-05`, `1931-05-10`), `@from` and `@to` for a span, `@notBefore` and `@notAfter` for a window.
 - A two-digit year is written out (`'31` as `1931`).
 - A date that the text leaves incomplete or relative (`am 10.`, `8.Oktober`, `Montag`, `gestern`) is inferred from the date of the letter and marked `@cert="low"`. A season is a window of its meteorological months (spring March to May, summer June to August, autumn September to November, winter December to February), with `@cert="low"` when the year is inferred.
-- A date that cannot be inferred stays without a value and counts as an open spot.
+- A date that cannot be inferred stays without a value and counts as open work.
 - Not marked are times of day, durations, adjectives such as `heutig`, event names such as `D-Day`, and the placeholders of printed forms such as `Datum des Poststempels`.
 
-## Line breaks and open spots
+## Line breaks and open work
 
-A name or date broken across lines is marked as one element containing the `lb`. HTR marker syntax inside a name (`~~…~~`, `[?]`) stays inside the element and remains an open spot of its own.
+A name or date broken across lines is marked as one element containing the `lb`. HTR marker syntax inside a name (`~~…~~`, `[?]`) stays inside the element and remains open work of its own.
 
 ## Producer
 
