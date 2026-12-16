@@ -33,7 +33,7 @@ This plan orders the remaining work of the Stefan Zweig Digital edition, from pr
 ## Projects in this work
 
 - teiCrafter SZD, this repository, carries the milestones below.
-- The teiCrafter core (`DigitalHumanitiesCraft/teiCrafter`) develops the editor from the state imported at `2db102b`. Its package C2.1 separates the SZD edition from the core and writes version and hash list. The takeover by this repository comes right after it and before the trials of the core with an account book and a language corpus. After the separation the core refactors the tests of the editor and makes them more compact.
+- The teiCrafter core (`DigitalHumanitiesCraft/teiCrafter`) develops the editor from the state imported at `2db102b`. Step A of its plan separates the SZD edition from the core, with package C2.1 as the move and C2.4 and C2.5 for what the separation needs. The takeover by this repository comes right after step A and before the trials of the core with an account book and a language corpus. After the separation the core refactors the tests of the editor and makes them more compact.
 - SZD-split, the data repository of Stefan Zweig Digital, owns the header, the catalogue description and the project ODD (ADR-010).
 - The Wenzelsbibel editor is a separate product and takes no part in this plan.
 - The vault mirrors the state in ACTIVE-WORK (entries Stefan Zweig Digital and teiCrafter), written back at each milestone close.
@@ -51,7 +51,7 @@ Exit condition. Done when the general and edition parts are separated in the kno
 
 ### 2 Take over the core
 
-Entry condition. Package C2.1 of the core is done: the edition is out of the core, `VERSION.json` and the hash list are written, and the check `predecessor` returns the same bytes as this editor at `2db102b` for the same scripted edits.
+Entry condition. Step A of the core's plan is done (C2.1, C2.4 and C2.5 among its packages): the edition is out of the core, `VERSION.json` and the hash list are written, and the check `predecessor` returns the same bytes as this editor at `2db102b` for the same scripted edits.
 
 - The generic code of this repository is replaced by the copy of the core with its version and hash list. The source configuration and the action registry move into the edition form the core defines.
 - The general sections of specification, design and testing are replaced by the core's documents, and the edition sections stay.
@@ -143,7 +143,7 @@ These needs came from work on this editor. They concern generic code, so they ar
 
 - Question to the operator: what "accepted" means for a letter, that is who may accept and how the acceptance names that person, and whether the check against TEI All is enough until a project schema exists (ADR-006, ADR-014, ADR-018). The answer does not hold up the acceptance of the editor.
 - The import scope and the authoritative place (ADR-010) and the place of the working state with the withdrawal of a stale acceptance (ADR-011) are built as reversible defaults, taken by the session on 2026-10-30 and 2026-10-31, and have not been confirmed by the operator.
-- The takeover depends on package C2.1 of the core, and C2.1 on the core's decision where the runnable tree lies in a repository.
+- The takeover depends on step A of the core's plan. The runnable tree lies inside `docs/` of an edition repository as `core/`, `edition/` and `index.html`, as decided for the core on 2026-12-16.
 - The editorial work depends on SZD-split for the project ODD and for the correction of the register errors.
 
 ## How work is verified and accepted
