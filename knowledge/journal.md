@@ -28,7 +28,7 @@ related: [project, specification, plan]
 - The check `predecessor` of the core, the entry condition of the takeover, was not run here. Its result is to be read from the core's own record.
 - szd-htr reads files of this repository by their old paths, `pipeline/check_review_editor.mjs` the modules under `docs/js/` and `docs/data/actions.json`, `pipeline/freeze_tei_inputs.py` the TEI schema under `docs/schemas/`. Both are to be changed in szd-htr before the merge reaches its clone.
 - Findings for the core, seen in the visual review of 2026-12-16 at 360 px. When the start of a selection lies above the visible part of the editor, Ctrl+. opens no menu and gives no message, and the next letter typed replaces the selection. At `H~~amb~~[?]` F8 first suggests Unsicher, which wraps the deletion marker inside `unclear` and leaves it unresolved there.
-- The persons register of `docs/edition/edition.js` accepts only digits after `SZDPER.`, while the person index holds `SZDPER.2080a` ([data](data.md#limits)). Whether to widen the pattern or correct the index is to be decided with SZD-split.
+- The person index holds `SZDPER.2080a`, which the editor accepts ([data](data.md#limits)). Whether the suffix is intended is to be clarified with SZD-split.
 - `tools/trial-run/setup.ps1` clones `main`, so the trial run shows the new layout only after the merge, and it was not run on the new layout.
 - Editorial decisions remain in the [plan](plan.md#open-decisions-and-dependencies).
 

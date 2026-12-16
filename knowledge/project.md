@@ -100,4 +100,4 @@ The detailed requirements are in [specification](specification.md).
 
 ## Licence
 
-Code is under MIT (`LICENSE`). The TEI documents are CC BY 4.0 with attribution to Stefan Zweig Digital, Literaturarchiv Salzburg (`docs/data/NOTICE.md`, `docs/data/IMPORT.md`). The core, its vendored libraries and the TEI schema keep their own licences, each documented in its `NOTICE.md` under `docs/core/`. The Digital Humanities Craft logo in the footer is not under the MIT licence, see `docs/edition/NOTICE.md`.
+Code is under MIT (`LICENSE`), the documentation, meaning the README, `knowledge/` and the guide of the trial run, under CC BY 4.0. The TEI documents are CC BY 4.0 with attribution to Stefan Zweig Digital, Literaturarchiv Salzburg (`docs/data/NOTICE.md`, `docs/data/IMPORT.md`). The core is under MIT (`docs/core/LICENSE`), and its vendored libraries and the TEI schema keep their own licences, each documented in its `NOTICE.md`. The Digital Humanities Craft logo in the footer is not under the MIT licence, see `docs/edition/NOTICE.md`.

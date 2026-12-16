@@ -37,7 +37,6 @@ This plan orders the remaining work of the Stefan Zweig Digital edition, from th
 - The teiCrafter core (`DigitalHumanitiesCraft/teiCrafter`) develops the editor from the state imported at `2db102b`. Its version 0.2.0 separates the SZD edition from the core and keeps it as its larger test edition until this repository runs on the core. The takeover comes after that version and before the trials of the core.
 - SZD-split, the data repository of Stefan Zweig Digital, owns the header, the catalogue description and the project ODD (ADR-010).
 - The Wenzelsbibel editor is a separate product and takes no part in this plan.
-- The vault mirrors the state in ACTIVE-WORK (entries Stefan Zweig Digital and teiCrafter).
 
 ## Order of work
 

@@ -12,7 +12,10 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from lxml import etree
+try:
+    from lxml import etree
+except ImportError as error:
+    raise unittest.SkipTest("lxml is not installed") from error
 
 from tools.build_return_candidate import SCHEMA, TEI, XML_ID, _parse, build_candidate
 
@@ -30,6 +33,10 @@ def _canonical(node: etree._Element) -> bytes:
     return etree.tostring(node, method="c14n", exclusive=True)
 
 
+@unittest.skipUnless(
+    CATALOGUE.is_file(),
+    "no SZD-split checkout at ../SZD-split or SZD_SPLIT_ROOT",
+)
 class ReturnCandidateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

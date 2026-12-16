@@ -42,11 +42,15 @@ What the editor does in detail is described in the
 
 ## Working as a team member
 
-1. Clone the repository and serve its `docs/` folder, for instance with
-   `python -m http.server 8000 --bind 127.0.0.1 --directory docs` in the repository root, then
+You need Git, Chrome or Edge, Python 3 to serve the folder, Node.js 22 or newer to rebuild the
+document list, and write access to the repository.
+
+1. Clone the repository with
+   `git clone https://github.com/DigitalHumanitiesCraft/szd-teiCrafter.git` and serve its `docs/`
+   folder, for instance with `python -m http.server 8000 --bind 127.0.0.1 --directory docs` in the repository root, then
    open http://127.0.0.1:8000/ in Chrome or Edge.
 2. To save into your clone, open the file itself with „TEI-Datei öffnen“ from
-   `docs/data/<collection>/` of your clone. A document chosen from the collections is saved as a
+   `docs/data/<collection>/` of your clone (the example letter lies in `docs/data/` itself). A document chosen from the collections is saved as a
    download.
 3. On the first save the editor asks for your code, a short pseudonym such as `E01` that the
    project team maps to you, never your real name. Each save then records it with the date in the
@@ -56,10 +60,10 @@ What the editor does in detail is described in the
 5. Check your changes with `git diff`, commit them with a message naming the document, and push.
    Pull before you start the next document, so that a colleague's commits arrive first. If a pull
    changed the file you have open, the editor asks before overwriting it.
-6. Check accuracy against the facsimile. Once valid and free of open work, accept and save. After
-   commits that change a document's state, rebuild the document list with
+6. Check accuracy against the facsimile. Once valid and free of open work, accept it with
+   „Abnehmen“ in the header and save. Whenever you change a document, rebuild the document list with
    `node tools/build-document-index.mjs docs --list tools/working-set.json` and commit
-   `docs/data/index.json` with them.
+   `docs/data/index.json` with it, because the list holds title, open work and state of each document.
 
 Two people should not edit the same file at the same time. If a merge produces Git conflict
 markers, the editor names them and the passage can be resolved in the XML view.
@@ -104,7 +108,8 @@ cd test && npm install && npx playwright install chromium   # once
 npm run check
 ```
 
-The checks need no network and no running server. They cover the copy of the core, the slots of
+The checks need no network and no running server. Where `lxml` or a checkout of SZD-split is
+missing, the checks of the offline return are skipped and say so. They cover the copy of the core, the slots of
 the edition, the action registry, the registers, the documents and their index, the boundary of
 the published folder, a short browser case per part of the edition and the offline return, which
 needs `lxml` and a checkout of SZD-split ([testing](knowledge/testing.md)). The editor itself is
@@ -112,8 +117,10 @@ tested in the teiCrafter repository.
 
 ## Licence
 
-Code under MIT, see `LICENSE`. The TEI documents are CC BY 4.0 per Stefan Zweig Digital, see
+Code under MIT, see `LICENSE`. The documentation, meaning this README, `knowledge/` and the guide of
+the trial run, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The TEI documents are CC BY 4.0 per Stefan Zweig Digital, see
 `docs/data/NOTICE.md` and `docs/data/IMPORT.md`, and the registers likewise, see
-`docs/edition/register/NOTICE.md`. The core, its vendored libraries and the TEI schema keep their
-licences, each stated in its `NOTICE.md` under `docs/core/`. The Digital Humanities Craft logo is
+`docs/edition/register/NOTICE.md`. The core is under
+MIT (`docs/core/LICENSE`), and its vendored libraries and the TEI schema keep their licences, each
+stated in its `NOTICE.md`. The Digital Humanities Craft logo is
 not under the MIT licence, see `docs/edition/NOTICE.md`.

@@ -51,7 +51,7 @@ Read `knowledge/INDEX.md` at every session start, then `## Open` at the top of `
 - Serve: `python -m http.server 8000 --bind 127.0.0.1 --directory docs` in the repository root. Nothing outside `docs/` is served.
 - Checks: `cd test && npm run check`, without network or server. `npm run unit` and `npm run browser` alone are faster. `npm run return` needs `lxml` and SZD-split at `../SZD-split` or `SZD_SPLIT_ROOT`.
 - Newer core: `node tools/take-over-core.mjs PATH/TO/teiCrafter`, then the checks ([plan](knowledge/plan.md#taking-over-a-newer-core)).
-- Document index: `node tools/build-document-index.mjs docs --list tools/working-set.json` after an import or a commit that changes a document's state.
+- Document index: `node tools/build-document-index.mjs docs --list tools/working-set.json` after an import and after every change of a document, because the list holds title, open work and state.
 - Working set: `node tools/import-working-set.mjs [szd-htr clone]` imports `tools/working-set.json` and records provenance in `docs/data/IMPORT.md`.
 - Registers: `node tools/build-person-index.mjs` and `node tools/build-organisation-index.mjs` rebuild the registers from GAMS.
 - Proposals from an annotated copy: `node tools/proposals-from-copy.mjs <copy> --producer "llm-agent, model"` (ADR-016). `node tools/check-annotated-copy.mjs <file>` checks a copy against its original in the editor and needs the server on port 8000 or `BASE_URL`.
