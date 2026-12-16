@@ -6,17 +6,16 @@ project:
 status: draft
 language: en
 created: 2026-10-30
-updated: 2026-12-12
+updated: 2026-12-16
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Projekt-Wissensdokument
+  name: Project template
   version: 0.3
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/project
-  alias: https://dhcraft.org/Promptotyping/#promptotyping-document-project
+  url: https://dhcraft.org/Promptotyping/templates/project.md
 knowledge-sources:
   institutions:
     Literaturarchiv Salzburg: https://stefanzweig.digital
@@ -26,28 +25,34 @@ knowledge-sources:
     TEI P5: https://tei-c.org/guidelines/p5/
     IIIF Presentation API: https://iiif.io/api/presentation/
     IIIF Image API: https://iiif.io/api/image/
-related: [specification, data, design]
+related: [specification, data, annotation, plan]
 ---
 
 # Project
 
-teiCrafter SZD is a browser editor in which a researcher corrects and annotates the TEI of documents from the Stefan Zweig Digital collections next to their facsimile. It is developed as the working editor of that project and is a lean derivation that tests whether teiCrafter can be adapted to one edition through a single configuration file.
+teiCrafter SZD is the tool of the Stefan Zweig Digital edition, a browser editor in which members of the edition team correct and annotate the TEI of documents from the Stefan Zweig Digital collections next to their facsimile, and it is the first edition on the teiCrafter core.
+
+## Relation to the teiCrafter core
+
+This repository holds the original of the editor. It began as a small editor on freely licensed material, so that it could be shown and discussed without rights questions, and it is online in its state of 2026-12-12. The teiCrafter repository imported exactly this state (commit `2db102b`) as the starting state of its editor core and develops it there. The Wenzelsbibel editor, which also started from a copy of this editor, stays a separate product.
+
+The operator decided on 2026-12-16 that there is one editor. The core becomes general, the SZD edition is separated from it, and this repository then takes over the separated core as a copy with version and hash list. It keeps only its edition, namely the source configuration, the action registry, the registers, the data, the annotation rules, the evidence, the tests of the edition and the trial with the partners. The takeover follows package C2.1 of the core and comes before its version 1.0, and the operator accepts the editor once, on that new state.
+
+Today the takeover has not happened. This repository still holds the whole editor in its state of 2026-12-12, and until the takeover no interface or generic code is developed here. The order of the work is in [plan](plan.md).
 
 ## Data basis
 
-The working material is machine-generated TEI from the szd-htr pipeline, which transcribes Stefan Zweig Digital objects with an LLM (Large Language Model) and leaves structure and transcription unreviewed. The documents fall into four collections of the holdings, and the example letter `o_szd.1222` carries the typical open work, uncertain readings, deletions, handwritten additions and unidentified persons. Facsimiles stay at GAMS and are loaded through IIIF, and person identifiers come from the edition's person index, with the GND for persons outside it. Sources, licences and encoding are described in [data](data.md).
-
-## Context
-
-teiCrafter is DHCraft's browser tool for TEI work. Its base repository holds the generic tool, and editions derive their own editor from it. The Wenzelsbibel editor is the first, larger derivation. teiCrafter SZD starts small and on freely licensed material, so that the derivation pattern can be shown and discussed without rights questions.
+The working material is machine-generated TEI from the szd-htr pipeline, which transcribes Stefan Zweig Digital objects with an LLM (Large Language Model) and leaves structure and transcription unreviewed. The documents fall into four collections of the holdings, and the example letter `o_szd.1222` carries the typical open work, uncertain readings, deletions, handwritten additions and unidentified persons. Facsimiles stay at GAMS and are loaded through IIIF, and person identifiers come from the edition's person index, with the GND for persons outside it. Sources, licences and encoding are described in [data](data.md), the annotation rules in [annotation](annotation.md).
 
 ## What it is about
 
-Editing a digital edition means closing the gap between a machine transcription and an encoded, checked text. The editor supports this as a working environment with source and image side by side, live well-formedness, validation against TEI All and annotation actions that write correct TEI. Research data and editor live in one Git repository, so that team members divide documents, commit their work and exchange it through GitHub or a self-hosted GitLab without a server of their own.
+Editing a digital edition means closing the gap between a machine transcription and an encoded, checked text. The editor supports this as a working environment with source and image side by side, live well-formedness, validation and annotation actions that write correct TEI. Research data and editor live in one Git repository, so that team members divide documents, commit their work and exchange it through GitHub or a self-hosted GitLab without a server of their own.
+
+The machine transcription is shown as it is. The editor marks nothing as reviewed and makes no judgement on transcription quality, so every correction and annotation is a human decision recorded in the file and in Git.
 
 ## Research use
 
-The editor is also a case for the operator's research on agent-based edition workflows, continuing the experiment on the writings of Jeanne Hersch reported in the SIDE contribution the operator is writing with a co-author from the Zentralbibliothek Zürich. That contribution divides entity annotation between deterministic rules, an AI agent and a person's verification. teiCrafter SZD adds the tool as a further variable, which turns the division into configurations that can be compared:
+The editor is also a case for the operator's research on agent-based edition workflows, continuing the experiment on the writings of Jeanne Hersch reported in the SIDE contribution the operator is writing with a co-author from the Zentralbibliothek Zürich. That contribution divides entity annotation between deterministic rules, an AI agent and a person's verification. teiCrafter SZD adds the tool as a further variable, which turns the division into configurations that can be compared.
 
 | Configuration | Decides | Writes the markup | Checks |
 |---|---|---|---|
@@ -79,24 +84,19 @@ The saved file remains plain TEI. Resolving facsimile and person references outs
 
 ## Technical realisation
 
-The editor is a static web page without a build step. Generic modules handle the code editor (CodeMirror 6, vendored as one bundle), TEI reading, IIIF resolution, the facsimile viewer (OpenSeadragon), validation (libxml2 compiled to WebAssembly) and GND search. Everything specific to Stefan Zweig Digital sits in the source configuration `docs/js/source.js`. The reasons for this cut are recorded in [specification](specification.md#decisions).
+The editor is a static web page without a build step. Generic modules handle the code editor (CodeMirror 6, vendored as one bundle), TEI reading, IIIF resolution, the facsimile viewer (OpenSeadragon), validation (libxml2 compiled to WebAssembly) and GND search. Everything specific to Stefan Zweig Digital sits in the source configuration `docs/js/source.js` and the action registry `docs/data/actions.json`. This cut is what the teiCrafter core generalises, and the reasons for it are recorded in [specification](specification.md#adr-002-generic-modules-and-one-source-configuration).
 
 ## Scope of functions
 
-- TEI source editing with highlighting, line numbers, folding, search, element suggestions and code zoom.
+- TEI source editing with highlighting, line numbers, folding, search, element suggestions and code zoom, and a text view without visible markup.
 - A facsimile that follows the caret from page break to page break.
-- Person annotation against the Stefan Zweig Digital person index, with the GND as fallback.
-- Checks for well-formedness and validity against TEI All.
+- Annotation of persons, organisations, places and dates against the Stefan Zweig Digital indexes, with the GND as fallback, and of the HTR markers.
+- Checks for well-formedness and validity against the strictest configured schema, today TEI All.
 - Saving back into the opened file in every state, with protection against overwriting and a comparison before a commit.
 - A document list per collection with search, filters and the working state of each document, and acceptance recorded in the TEI.
+- Review of proposals of LLM agents one by one.
 
 The detailed requirements are in [specification](specification.md).
-
-The machine transcription is shown as it is. The editor marks nothing as reviewed and makes no judgement on transcription quality, so every correction and annotation is a human decision recorded in the file and in Git.
-
-## Terms
-
-The constitutive terms, derivation and source configuration among them, are defined in [INDEX](INDEX.md#terms).
 
 ## Licence
 

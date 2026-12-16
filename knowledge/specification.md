@@ -6,26 +6,26 @@ project:
 status: draft
 language: en
 created: 2026-10-30
-updated: 2026-12-12
+updated: 2026-12-16
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Specification
+  name: Specification template
   version: 0.3
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/specification
-  alias: https://dhcraft.org/Promptotyping/#promptotyping-document-specification
+  url: https://dhcraft.org/Promptotyping/templates/specification.md
 topics: ["[[Requirements Engineering]]", "[[Decision Records]]", "[[User Stories]]"]
-related: [project, data, design, testing]
+related: [project, data, annotation, design, testing, plan]
 ---
+
 
 # Specification
 
-The editor serves one task chain, opening a document of the Stefan Zweig Digital holdings, correcting and annotating its TEI beside the facsimile, checking it and saving it into the repository. Requirements and decisions change at different rates, so requirements stay stable while decisions grow monotonically below.
+The editor serves one task chain, opening a document of the Stefan Zweig Digital holdings, correcting and annotating its TEI beside the facsimile, checking it and saving it into the repository. Requirements and decisions change at different rates, so requirements stay stable while decisions grow monotonically below. The first half of this document holds what is general to the editor, as it runs in this repository today. The teiCrafter core develops this part from the state imported at `2db102b`, and at the takeover the core's specification replaces it as a block ([plan](plan.md#2-take-over-the-core)). The second half holds what belongs to the Stefan Zweig Digital edition and stays here. Identifiers and ADR numbers are stable across both halves, because code comments and the core refer to them.
 
-## Requirements
+## Requirements general to the editor
 
 ### Functional requirements
 
@@ -34,7 +34,6 @@ The editor serves one task chain, opening a document of the Stefan Zweig Digital
 - FR-03: The document can be validated against the strictest configured schema that loads, with TEI All as the fallback, in a worker that prepares the schema at start (ADR-014), so the interface stays responsive while it compiles. A valid result names the schema, and a fallback result says that it constrains little. Acceptance criterion: the first validation of a session leaves the editor responsive, each schema error is listed with a line link and underlined in the text, and any later edit marks the result as outdated. The result belongs to the exact text it ran on, so undoing back to that text shows it again, and a check pending from typing does not discard it.
 - FR-04: The facsimile loads from a IIIF Presentation manifest (v2 or v3), a IIIF Image API service or a plain image URL, and for SZD objects the manifest is derived from the TEI. Acceptance criterion: the example letter shows its GAMS images without user input.
 - FR-05: The facsimile follows the caret. Acceptance criterion: the shown page is the one whose `pb` precedes the caret.
-- FR-06: A marked name becomes `<persName ref="…">` pointing to the entry of the Stefan Zweig Digital person index, found while typing, or to the GND for persons outside the index (ADR-007), or marked without a reference as an open spot. Acceptance criterion: the saved file differs from the original only by the inserted elements.
 - FR-07: Saving writes back into the opened file where the browser supports the File System Access API, and downloads the file elsewhere. Saving is always possible, whatever state the document is in (ADR-008). Unsaved work is marked until saved, Ctrl+S saves, and closing the tab with unsaved work asks first. After a download the unsaved mark stays and the status says that arrival is not confirmed, and while a save runs no other document opens ([data safety guarantees](#data-safety-guarantees)). The save confirmation names the working state of the saved text. Acceptance criterion: after saving, `git diff` shows only the edits.
 - FR-08: Text and facsimile share the width through a movable split, and the facsimile can be hidden and restored. Acceptance criterion: dragging to the right edge hides it, and an always visible edge button restores it.
 - FR-09: A text selection offers its annotation actions in a menu at the selection, reachable with Ctrl+. and arrow keys. The actions come from the action registry `docs/data/actions.json` (ADR-013), here Person, Ort, Organisation, Datum, Streichung, Unsicher and Ergänzung. When the selection carries an HTR marker, the matching action is suggested and the marker syntax is removed on wrapping. A selection may span line breaks, so a name broken across lines becomes one element holding the `lb`. A pointer selection that spans other markup opens no menu and no message, and an explicit request names the reason in the neutral tone, in the text view in terms of paragraphs and marked passages, with the menu's actions disabled so the next letter typed changes nothing. Acceptance criterion: `~~x~~` becomes `<del>x</del>`, `x[?]` becomes `<unclear>x</unclear>`, `{x}` becomes `<add>x</add>`, dragging across paragraphs in the text view leaves the status line unchanged, and a name across a line break is marked as one `persName`.
@@ -50,10 +49,7 @@ The editor serves one task chain, opening a document of the Stefan Zweig Digital
 - FR-19: A segmented control „XML | Text“ at the left of the text toolbar switches between the source and a text view of the same document (ADR-012). The text view shows only the body text in a book face with a reading measure, without line numbers, hides header, facsimile list and tags, draws a page break as a divider „Seite n“ that turns the facsimile on a click, and lets the facsimile follow the caret and the page in view. XML opens first, and the choice is remembered per browser. Acceptance criterion: after switching, no tag and no header text is visible, the selection is the same, an annotation made in the text view is undone from the XML view and redone, and a second page in the same browser opens in the text view.
 - FR-20: The text view sets a document in lines, breaking at each `lb`, or in flowing paragraphs. A document with `lb` in its body opens in lines and one without in flowing text, and a changed choice is remembered per browser for each of the two kinds. Acceptance criterion: the example letter opens in lines, the same letter without `lb` in flowing text, and a letter opened after choosing flowing text keeps it.
 - FR-21: Marked passages in the text view carry their own style, persons a blue underline, places a double underline, dates a thin underline, deletions a strike, additions raised, unclear readings a dotted underline, and open spots an orange dashed underline with a badge „?“ for an uncertain reading and „Lücke“ for a gap. Orange means open and nothing else. Hover or Enter on a marked passage opens a card with its kind, its identity from the person index or the GND, or „noch nicht verknüpft“, a note on attributes kept in the XML view, and the actions „Ändern“ and „Entfernen“. Escape returns to the text. Acceptance criterion: Enter on an annotated person shows its index identifier with the focus on the first action, „Entfernen“ unwraps the element in one undoable step, and Escape returns the focus to the text.
-- FR-22: The action Ort marks a selection as `placeName`. Where the registry configures a lookup, the dialog searches the GND type PlaceOrGeographicName through lobid-gnd on request. A chosen GND identifier becomes `@ref`, together with the GeoNames identifier the GND record links in `sameAs`, separated by a space, and without one the place is marked without `@ref` and shown as „noch nicht verknüpft“. Acceptance criterion: „Nizza“ without identifier becomes `<placeName>Nizza</placeName>`, „Berlin“ with a GND hit becomes `<placeName ref="http://d-nb.info/gnd/4005728-8">Berlin</placeName>`, and the saved file differs from the original by exactly these elements.
-- FR-23: The action Datum wraps a selection in `date` after a dialog that proposes an ISO value read from German, English, French and Roman forms such as „4.Januar 1935“, „June 6th. 1944“, „10 Juillet 1939“, „18.VI.1930“, „Mai 1924“ and „4.1.1935“, and completes incomplete and relative forms such as „am 10.“, „27.6.44“ or „im Herbst“ from the date of the document named in its title, proposed as inferred, in one of three forms, exact or partial (`@when`), range (`@from`, `@to`) and uncertain span (`@notBefore`, `@notAfter`). A date inferred rather than read is marked `@cert="low"` where the action declares `@cert`. Words around the date are offered for trimming, though not pre-selected when digits are left outside, an unreadable selection opens with an empty field, and only values of the form YYYY, YYYY-MM or YYYY-MM-DD that exist in the calendar are written. Acceptance criterion: „den 4.Januar 1935.“ proposes `1935-01-04` for the part „4.Januar 1935“, `1935-13` is refused with a reason, and the saved letter stays valid against TEI All.
 - FR-24: A settings view „Aktionen“ in the header lists the entries of the action registry with a switch, label and letter key, and refused entries with their reason. Changes apply to the menu at once. Saving writes `docs/data/actions.json` in place when the repository folder was chosen and downloads it otherwise, with the protections of document saving. An action whose element or attributes the configured schema does not know is refused at load. Acceptance criterion: switching Streichung off removes it from the menu and names the switch at a `~~` marker, the saved registry differs only in that value, switching it on again saves the file byte-identical, and an added action for an element `foobar` is listed as refused and missing from the menu.
-- FR-25: The action Organisation marks a selection as `orgName`, linked to the entry of the Stefan Zweig Digital organisation index found while typing, written as the GND of the entry or as the index URI for an entry without one, or to the GND type CorporateBody for bodies outside the index. Acceptance criterion: „Viking Press“ in the example letter offers the index entry first and becomes `<orgName ref="http://d-nb.info/gnd/10102943-3">Viking Press</orgName>`.
 - FR-26: A proposal file of an outside producer, such as an LLM agent, can be loaded for the open document (ADR-016). Its proposals are anchored at their offsets or by text and context, shown in violet with a dashed outline without changing the text, and counted as open spots. F8 or a click opens the card of a proposal with element, identity, basis and doubt; Enter accepts it, writing the markup with `@resp` naming producer and review and declaring both roles in `titleStmt`, Delete rejects it, and „Ändern“ opens the action's dialog, whose result is the person's own annotation. A proposal that claims a review, carries `@resp` or an attribute outside its action, belongs to another document or no longer matches the text is not placed. An edit inside a proposal withdraws it, and a review log of the decisions can be saved. Acceptance criterion: in the example letter a file with two proposals and one claiming a review loads two, Delete rejects one without changing the text, Enter accepts the other with exactly its markup and the two declarations, the log names both decisions, and the result is valid against TEI All.
 
 ### Non-functional requirements
@@ -62,7 +58,7 @@ The editor serves one task chain, opening a document of the Stefan Zweig Digital
 - NFR-02: No runtime CDN and no API key. Measure: all libraries and the person index are local files, and network calls go only to the IIIF service of the opened document and, on request, to lobid-gnd.
 - NFR-03: Saving preserves every byte the user did not edit. Measure: the browser check compares the saved file with the original.
 - NFR-04: Keyboard operation for every action, visible focus, light and dark mode, and a usable narrow view without horizontal page scrolling. Measure: the browser check and the acceptance list in [testing](testing.md).
-- NFR-05: Document size. The editor is meant for documents up to about 1 MB, where checking, validation and the text view respond without a noticeable stall. Up to about 5 MB the XML view stays workable with a short stall after each typing pause, while the text view becomes sluggish. From about 20 MB the check after each pause takes seconds and the text view is unusable, so such documents are outside the editor's range until the research items in [plan](plan.md#later) are done. The largest document of the szd-htr results is well below 1 MB. Measure: `test/size-check.mjs`, last run on 2026-10-31.
+- NFR-05: Document size. The editor is meant for documents up to about 1 MB, where checking, validation and the text view respond without a noticeable stall. Up to about 5 MB the XML view stays workable with a short stall after each typing pause, while the text view becomes sluggish. From about 20 MB the check after each pause takes seconds and the text view is unusable, so such documents are outside the editor's range until the research items in [plan](plan.md#needs-of-the-edition-for-the-core) are done. The largest document of the szd-htr results is well below 1 MB. Measure: `test/size-check.mjs`, last run on 2026-10-31.
 
 ### Data safety guarantees
 
@@ -83,44 +79,7 @@ The editor guarantees the following for the files it opens and saves. Each guara
 
 Limits. Overwrite protection rests on the modification time, so a file replaced with identical time escapes it. A download cannot be confirmed at all. Minority line endings in a mixed file appear as marked placeholders inside an editor line, so the editor's line numbers can differ from the parser's in such a file, while the problem list and its jumps follow the parser. The validation result is kept for the last validated text only, so undoing to an earlier validated text asks for validation again.
 
-## Epics and user stories
-
-### Epic 1: correcting and annotating a letter
-
-#### Annotating a person
-
-*As an editor who works through a machine-transcribed letter, I want to mark a name and link it to the person index of the edition, so that the person is identified in the TEI without typing markup.*
-
-Validation: assumption (proxy: operator), effect observed in the operator's test on 2026-10-30, resolution by a project partner working on real letters.
-
-Derivation:
-- Requirement FR-06
-- Interaction pattern [design](design.md#interaction-patterns)
-- Term [GND](INDEX.md#gnd)
-
-#### Interrupting work at any point
-
-*As an editor who has to stop in the middle of a document, I want to save it in whatever state it is and see clearly whether it is well-formed, valid and finished, so that I never lose work and nobody mistakes an unfinished file for a finished one.*
-
-Validation: operator, 2026-10-30.
-
-Derivation:
-- Requirements FR-02, FR-03, FR-07, FR-15, FR-16
-- Decisions [ADR-006](#adr-006-definition-of-done-and-two-working-states), [ADR-008](#adr-008-saving-is-always-possible-and-the-state-is-visible)
-
-### Epic 2: working with the team through Git
-
-#### Dividing documents
-
-*As a member of an edition team, I want to open a file from my clone, edit it and save it in place, so that I can commit and push my share while others work on other files.*
-
-Validation: assumption (proxy: operator), stated as a requirement on 2026-10-30.
-
-Derivation:
-- Requirements FR-07, FR-14, NFR-01, NFR-03
-- Decision [ADR-004](#adr-004-git-repository-as-backend)
-
-## Scope of functions
+### Scope of functions
 
 ### Text pane
 
@@ -152,15 +111,6 @@ Interaction. Page navigation, zoom in, zoom out and fit from the toolbar, rotati
 
 Limits. Text and image are linked by page. Zones within a page are not linked.
 
-### Person dialog
-
-Purpose. Choosing the identity of a marked person (FR-06).
-
-Data. The person index of Stefan Zweig Digital as a local file, and on request live results from lobid-gnd.
-
-Interaction. The query is the selection without forms of address and HTR marker syntax. Typing searches the index at once, a button asks the GND as well, arrow keys move through both lists, a chosen result or a typed index or GND identifier fills the field, a preview shows the resulting markup, and applying inserts it.
-
-Limits. Persons in neither the index nor the GND cannot be annotated with an identifier.
 
 ### Text view
 
@@ -182,7 +132,7 @@ Interaction. A header button opens the list of FR-24. Each entry shows, after it
 
 Limits. Elements, attributes, dialogs and markers are edited in the file, and the view changes only switch, label and key. The schema check of ADR-013 does not decide whether an element may stand where an action puts it.
 
-## Decisions
+## Decisions general to the editor
 
 ### ADR-001 Static site without a build step
 
@@ -202,7 +152,7 @@ Choice. All edition-specific knowledge lives in `docs/js/source.js` and the data
 
 Rationale. A derivation for another edition replaces one file and the registry, and the generic modules can later move into the teiCrafter base.
 
-Effect. This module map is the one place that says which module owns what. A change goes into the module that owns it.
+Effect. This module map is the one place that says which module owns what. A change goes into the module that owns it. The teiCrafter core imported this cut at `2db102b` and turns the source configuration into the edition folder of its edition contract.
 
 | Module | Owns |
 |---|---|
@@ -243,30 +193,6 @@ Rationale. Git versions every change, needs no infrastructure beyond GitHub or a
 
 Effect. Simultaneous editing of one file is not supported, which the team handles by dividing documents. Research data under `docs/data/` is exempt from line-ending conversion in `.gitattributes`, and the editor saves with the line endings of the opened file, so a commit shows only the edits on any platform. This follows the byte-fidelity rule of the teiCrafter base. How new line breaks, mixed endings and a byte order mark are handled since 2026-10-30 is stated under [data safety guarantees](#data-safety-guarantees).
 
-### ADR-005 GND URIs in persName/@ref
-
-Status. Superseded by [ADR-007](#adr-007-the-person-index-of-stefan-zweig-digital-as-the-person-source) on 2026-10-30. It wrote `https://d-nb.info/gnd/ID` found through lobid-gnd. What survives is the reason for the live request: a lookup goes to lobid.org only when the user searches, because looking up an identity is the editing act itself.
-
-### ADR-006 Definition of done and two working states
-
-Context. The project list, the save display and a later project rule set all need to know when a document counts as finished. The operator answered for letters, and the rule applies to every collection.
-
-Choice. Operator, 2026-10-30: „Ein Brief ist fertig, wenn er formal wohlgeformt, gültig und genau ist und wenn er abgespeichert ist, also quasi abgenommen ist.“ A letter is either in progress or accepted. Well-formed, valid against TEI All and free of open HTR spots are machine-checkable conditions. Accuracy against the facsimile is a human judgement, and acceptance is the act that records it.
-
-Rationale. Two states reflect the working status without a workflow engine, and the machine conditions let the editor offer acceptance only when they hold.
-
-Effect. ADR-011 places the state in `revisionDesc`, and the editor offers acceptance only when the machine conditions hold (FR-16). Who may accept is open in [plan](plan.md#open-decisions-and-dependencies). The [local reference check](testing.md#local-references) contributes to readiness, not to the permission to save.
-
-### ADR-007 The person index of Stefan Zweig Digital as the person source
-
-Context. ADR-005 wrote GND URIs directly. The question who owns a person's identity was answered by research on 2026-10-30: Stefan Zweig Digital keeps its own person index (`o:szd.personen`, CC BY 4.0) with index identifiers, GND and Wikidata links, life dates and name variants, and its holdings point to it as `#SZDPER.n`. A check on 2026-10-31 corrected the full URI first recorded here: `persName/@ref` in the holdings carries only `#SZDPER.n` or a GND URI, and the GAMS RDF transform appends `@ref` to the index URI.
-
-Choice. Annotation points to the index entry. The GND is the fallback for persons outside the index, written as `http://d-nb.info/gnd/ID` like the holdings. The index is prebuilt into `docs/data/register/szd-persons.json` by `tools/build-person-index.mjs` and searched while typing, with forms of address ignored.
-
-Rationale. The edition's own register carries persons without a GND record, corrects a wrong GND link in one place and is the form the Stefan Zweig Digital views resolve. A project register of our own would duplicate it. This supersedes ADR-005.
-
-Effect. All three persons of the example letter, including the addressee whose GND search had failed on "Frau Meingast", are found in the index.
-
 ### ADR-008 Saving is always possible and the state is visible
 
 Context. The teiCrafter base and the Wenzelsbibel derivation write only valid TEI. An editor who must stop in the middle of a correction would then lose the work or keep it outside the repository.
@@ -275,27 +201,7 @@ Choice. Operator, 2026-10-30: „Man muss schon immer speichern können, aber es
 
 Rationale. Interrupted work belongs in the repository, where Git keeps it. Visibility instead of a gate keeps the distinction between unfinished and finished files.
 
-Effect. This departs deliberately from the fail-closed gate of the base. The derivation contract records it as a case. Since 2026-10-30 a download, which cannot be confirmed, leaves the text marked unsaved (FR-07).
-
-### ADR-009 Collections of the Stefan Zweig Digital holdings, one edition per derivation
-
-Context. The operator asked for collections whose objects show their state and can be switched, and first considered a medieval manuscript as a second collection.
-
-Choice. Operator, 2026-10-30: the SZD editor is developed as the real editor for the project and part of the Stefan Zweig Digital strategy, so editions are not mixed. Its collections follow the holdings, namely correspondence, life documents, works and the essay files, each with its own TEI profile. A medieval source becomes a derivation of its own when it is taken up.
-
-Rationale. One source configuration per edition keeps ADR-002 intact, and the differing TEI profiles of the holdings already test the collection model.
-
-Effect. Each collection is one folder under `docs/data/` (`korrespondenzen`, `lebensdokumente`, `werke`, `aufsatzablage`), and the document list groups by it. The example letter `o_szd.1222` stays at the root of `docs/data/`, where the checks open it through `?doc=`, and the working set records it under correspondence.
-
-### ADR-010 Authority by part, starting from a working set
-
-Context. szd-htr produces machine TEI for the four collections. Correcting it in a second place raises the question which copy is authoritative and how much enters the editor at first. SZD-split, the data repository of Stefan Zweig Digital, already holds the catalogue description of the same objects.
-
-Choice. The import scope was taken by the session as a reversible default on 2026-10-30. A document imported from szd-htr is from then on corrected here, and szd-htr stays the producer of raw transcriptions without receiving corrections back. The first import is a working set of about ten documents per collection, chosen for the variety of their TEI profiles. Authority is divided by part, as the Human User decided on 2026-10-30 and SZD-split records in `knowledge/governance.md` (commit `d2da6db4` on its branch `gams-www-split`). SZD-split is authoritative for the TEI header and the catalogue description, this repository for the transcription body. Both parts are merged into one document and validated together against the project ODD (One Document Does it all, the TEI customisation format), which lives in SZD-split. Its generated RELAX NG schema and action catalogue are pinned in this repository, with a drift check against `docs/data/actions.json`.
-
-Rationale. One authoritative place per part avoids duplicate versions that drift apart, and the catalogue stays with the archive staff who curate it. A working set is enough to settle the editorial rules on cases before the whole holdings are imported.
-
-Effect. The import and its provenance record are described in [data](data.md#sources). A rerun keeps files corrected here instead of overwriting them, and keeps the provenance row of a document whose source cannot be read this time. The imported file keeps the converter header. Header corrections belong in SZD-split. The [offline return](testing.md#offline-tei-return) builds a separate candidate with the catalogue header and checks it against TEI All. The ODD, the pinned schema and the drift check do not exist yet, so the editor checks against TEI All, the fallback of the schema list `source.schemas` (ADR-014). Delivery to GAMS stays open until S5.
+Effect. This departs deliberately from the fail-closed gate of the base. The derivation contract records it as a case, and on 2026-12-14 the core adopted saving in every state with a visible working state. Since 2026-10-30 a download, which cannot be confirmed, leaves the text marked unsaved (FR-07).
 
 ### ADR-011 The working state lives in revisionDesc
 
@@ -335,17 +241,7 @@ Choice. Operator, 2026-10-31: „Mit einem kleineren Schema könnten wir hier di
 
 Rationale. A strict schema is smaller, so it compiles faster, and it rejects what the edition does not allow. The worker keeps the interface responsive whatever the schema costs, and preparing it at start means the first validation usually finds it ready. The action registry is checked against the same schema, so an action the project schema forbids is refused.
 
-Effect. Until SZD-split provides the ODD, the list holds TEI All alone and every valid result says that it was checked against the fallback. Constraints of the ODD that RELAX NG cannot express, such as Schematron rules, would need a separate check. Whether acceptance should require the project schema once it exists is open in [plan](plan.md#open-decisions-and-dependencies).
-
-### ADR-015 An agentic layer beside the editor
-
-Context. On 2026-10-31 four LLM agents, started from a coding harness, annotated working copies of letters in the background by the rules of [annotation](annotation.md), some by editing the TEI directly, some by driving the editor headless, one by proposing first and applying through the editor. They read the same files, registers and authority services the editor uses and are measured by the same checks.
-
-Choice. Operator, 2026-10-31: „Wir haben jetzt dieses Tool, und wir können über den AI Harness jetzt auch hineingehen und Agents beauftragen, die im Hintergrund die Daten updaten und uns damit die Schnittstelle erlauben. Wir haben hier einen agentischen Layer, den wir verwenden und überprüfen können. […] Das ist eine zusätzliche Funktionalität, man muss es aber nicht so verwenden.“ Agents work on the files in the repository from outside the editor, and the editor is the place where a person reviews, corrects and accepts their work. The editor needs nothing from the agents and stays fully usable without them.
-
-Rationale. Files in Git, rules in the knowledge base and machine checks that run outside the browser give an agent the same interface a person has, so no agent integration has to be built into the editor. The editor keeps what an agent cannot provide, the reading against the facsimile and the act of acceptance (ADR-006).
-
-Effect. Agent results stay in working copies outside `docs/data/` until a person has reviewed them ([annotation](annotation.md#producer)). How the editor shows that an annotation came from an agent, and how a person accepts or rejects it, was left open here and is decided in [ADR-016](#adr-016-proposals-are-reviewed-one-by-one-with-the-review-recorded-in-resp).
+Effect. Until SZD-split provides the ODD, the list holds TEI All alone and every valid result says that it was checked against the fallback. Constraints of the ODD that RELAX NG cannot express, such as Schematron rules, would need a separate check. Whether acceptance should require the project schema once it exists is open in [plan](plan.md#open-decisions-and-dependencies). The core decided on 2026-12-14 that every entry of its schema set runs, with a setting that marks an entry as fallback.
 
 ### ADR-016 Proposals are reviewed one by one, with the review recorded in @resp
 
@@ -357,16 +253,6 @@ Rationale. Activities in `@resp` say who did what without an ordinal confidence 
 
 Effect. The header gains declarations in a part that SZD-split owns (ADR-010), so the project ODD has to allow `@resp` and `respStmt` there, and a Schematron rule should check that every `@resp` token resolves, since RELAX NG does not. The SZD agents identify persons and places themselves, unlike the closed candidate lists of zbz-ocr-tei, so the person's review is the only safeguard on an identification, and the card shows the producer's basis for it. The browser already checks local role targets independently of Schematron.
 
-### ADR-017 The application is served from docs/
-
-Context. The operator decided on 2026-11-06 to make the repository public and to publish the editor through GitHub Pages. Served from the repository root, Pages would also deliver the knowledge base, the frozen evidence, the tools and the tests.
-
-Choice. Operator, 2026-11-06. The application lives in `docs/`, namely `docs/index.html`, `docs/css/`, `docs/js/`, `docs/data/`, `docs/schemas/` and `docs/vendor/`, and GitHub Pages publishes that folder. `knowledge/`, `evidence/`, `tools/` and `test/` stay at the repository root.
-
-Rationale. GitHub Pages publishes either the root or `docs/` of a branch, so the second choice keeps the published site to what a reader of the editor needs, and internal notes, review evidence and working material are never served as pages.
-
-Effect. ADR-001 holds inside `docs/`, which is served as the site root, so paths inside the application stay relative to it, such as `data/o_szd.1222.tei.xml` in the source configuration. Tools and tests stay at the root and address the application files under `docs/`. Research data under `docs/data/` keeps its exemption from line-ending conversion (ADR-004).
-
 ### ADR-018 A pseudonymous editor is recorded in the file on saving
 
 Context. The operator asked on 2026-11-06 that a saved document shows who worked on it, pseudonymised. Git records the committer, but under the identity configured in each Git client, which is often a real name, and only for whole commits.
@@ -376,3 +262,129 @@ Choice. Operator request, form chosen in the session of 2026-11-06. Each browser
 Rationale. The record travels with the file into Git and into the edition, independent of the Git client, and the day granularity keeps the history readable while the Git diff shows what changed. A code restricted to letters, digits, hyphen and underscore is a valid part of an `xml:id` and cannot carry markup.
 
 Effect. The declaration text and the identifier prefix live in `editorRecord` of `docs/js/source.js`, the edits in `workChangeEdits` of `docs/js/state.js`, and the browser check proves that saving changes nothing else and that a second save on the same day adds nothing. Who is behind a code, and whether a code is recorded per annotation as well, stay with the project. Git commits keep the identity of the Git client; a pseudonymous Git identity is a setting in that client.
+
+## Requirements of the SZD edition
+
+### Functional requirements of the edition
+
+- FR-06: A marked name becomes `<persName ref="…">` pointing to the entry of the Stefan Zweig Digital person index, found while typing, or to the GND for persons outside the index (ADR-007), or marked without a reference as an open spot. Acceptance criterion: the saved file differs from the original only by the inserted elements.
+- FR-22: The action Ort marks a selection as `placeName`. Where the registry configures a lookup, the dialog searches the GND type PlaceOrGeographicName through lobid-gnd on request. A chosen GND identifier becomes `@ref`, together with the GeoNames identifier the GND record links in `sameAs`, separated by a space, and without one the place is marked without `@ref` and shown as „noch nicht verknüpft“. Acceptance criterion: „Nizza“ without identifier becomes `<placeName>Nizza</placeName>`, „Berlin“ with a GND hit becomes `<placeName ref="http://d-nb.info/gnd/4005728-8">Berlin</placeName>`, and the saved file differs from the original by exactly these elements.
+- FR-23: The action Datum wraps a selection in `date` after a dialog that proposes an ISO value read from German, English, French and Roman forms such as „4.Januar 1935“, „June 6th. 1944“, „10 Juillet 1939“, „18.VI.1930“, „Mai 1924“ and „4.1.1935“, and completes incomplete and relative forms such as „am 10.“, „27.6.44“ or „im Herbst“ from the date of the document named in its title, proposed as inferred, in one of three forms, exact or partial (`@when`), range (`@from`, `@to`) and uncertain span (`@notBefore`, `@notAfter`). A date inferred rather than read is marked `@cert="low"` where the action declares `@cert`. Words around the date are offered for trimming, though not pre-selected when digits are left outside, an unreadable selection opens with an empty field, and only values of the form YYYY, YYYY-MM or YYYY-MM-DD that exist in the calendar are written. Acceptance criterion: „den 4.Januar 1935.“ proposes `1935-01-04` for the part „4.Januar 1935“, `1935-13` is refused with a reason, and the saved letter stays valid against TEI All.
+- FR-25: The action Organisation marks a selection as `orgName`, linked to the entry of the Stefan Zweig Digital organisation index found while typing, written as the GND of the entry or as the index URI for an entry without one, or to the GND type CorporateBody for bodies outside the index. Acceptance criterion: „Viking Press“ in the example letter offers the index entry first and becomes `<orgName ref="http://d-nb.info/gnd/10102943-3">Viking Press</orgName>`.
+
+### What the edition configures
+
+The edition is the source configuration `docs/js/source.js` and the data it points to (ADR-002). It sets the product name and storage key, the four collections (ADR-009), the IIIF manifest rule for GAMS objects, the element suggestions, the schema list with TEI All as fallback (ADR-014), the person index with its reference forms, the place references, the text view settings, the definition of open work from the HTR markers of szd-htr (FR-10, [data](data.md#model)), the editor record (ADR-018) and the path of the action registry. The action registry `docs/data/actions.json` holds the actions Person, Ort, Organisation, Datum, Streichung, Unsicher and Ergänzung (ADR-013), and their rules are in [annotation](annotation.md).
+
+### Epics and user stories
+
+#### Epic 1: correcting and annotating a letter
+
+##### Annotating a person
+
+*As an editor who works through a machine-transcribed letter, I want to mark a name and link it to the person index of the edition, so that the person is identified in the TEI without typing markup.*
+
+Validation: assumption (proxy: operator), effect observed in the operator's test on 2026-10-30, resolution by a project partner working on real letters.
+
+Derivation:
+- Requirement FR-06
+- Interaction pattern [design](design.md#interaction-patterns)
+- Term [GND](INDEX.md#gnd)
+
+##### Interrupting work at any point
+
+*As an editor who has to stop in the middle of a document, I want to save it in whatever state it is and see clearly whether it is well-formed, valid and finished, so that I never lose work and nobody mistakes an unfinished file for a finished one.*
+
+Validation: operator, 2026-10-30.
+
+Derivation:
+- Requirements FR-02, FR-03, FR-07, FR-15, FR-16
+- Decisions [ADR-006](#adr-006-definition-of-done-and-two-working-states), [ADR-008](#adr-008-saving-is-always-possible-and-the-state-is-visible)
+
+#### Epic 2: working with the team through Git
+
+##### Dividing documents
+
+*As a member of an edition team, I want to open a file from my clone, edit it and save it in place, so that I can commit and push my share while others work on other files.*
+
+Validation: assumption (proxy: operator), stated as a requirement on 2026-10-30.
+
+Derivation:
+- Requirements FR-07, FR-14, NFR-01, NFR-03
+- Decision [ADR-004](#adr-004-git-repository-as-backend)
+
+### Person dialog
+
+Purpose. Choosing the identity of a marked person (FR-06).
+
+Data. The person index of Stefan Zweig Digital as a local file, and on request live results from lobid-gnd.
+
+Interaction. The query is the selection without forms of address and HTR marker syntax. Typing searches the index at once, a button asks the GND as well, arrow keys move through both lists, a chosen result or a typed index or GND identifier fills the field, a preview shows the resulting markup, and applying inserts it.
+
+Limits. Persons in neither the index nor the GND cannot be annotated with an identifier.
+
+## Decisions of the SZD edition
+
+### ADR-005 GND URIs in persName/@ref
+
+Status. Superseded by [ADR-007](#adr-007-the-person-index-of-stefan-zweig-digital-as-the-person-source) on 2026-10-30. It wrote `https://d-nb.info/gnd/ID` found through lobid-gnd. What survives is the reason for the live request: a lookup goes to lobid.org only when the user searches, because looking up an identity is the editing act itself.
+
+### ADR-006 Definition of done and two working states
+
+Context. The project list, the save display and a later project rule set all need to know when a document counts as finished. The operator answered for letters, and the rule applies to every collection.
+
+Choice. Operator, 2026-10-30: „Ein Brief ist fertig, wenn er formal wohlgeformt, gültig und genau ist und wenn er abgespeichert ist, also quasi abgenommen ist.“ A letter is either in progress or accepted. Well-formed, valid against TEI All and free of open HTR spots are machine-checkable conditions. Accuracy against the facsimile is a human judgement, and acceptance is the act that records it.
+
+Rationale. Two states reflect the working status without a workflow engine, and the machine conditions let the editor offer acceptance only when they hold.
+
+Effect. ADR-011 places the state in `revisionDesc`, and the editor offers acceptance only when the machine conditions hold (FR-16). Who may accept is open in [plan](plan.md#open-decisions-and-dependencies). The [local reference check](testing.md#local-references) contributes to readiness, not to the permission to save.
+
+### ADR-007 The person index of Stefan Zweig Digital as the person source
+
+Context. ADR-005 wrote GND URIs directly. The question who owns a person's identity was answered by research on 2026-10-30: Stefan Zweig Digital keeps its own person index (`o:szd.personen`, CC BY 4.0) with index identifiers, GND and Wikidata links, life dates and name variants, and its holdings point to it as `#SZDPER.n`. A check on 2026-10-31 corrected the full URI first recorded here: `persName/@ref` in the holdings carries only `#SZDPER.n` or a GND URI, and the GAMS RDF transform appends `@ref` to the index URI.
+
+Choice. Annotation points to the index entry. The GND is the fallback for persons outside the index, written as `http://d-nb.info/gnd/ID` like the holdings. The index is prebuilt into `docs/data/register/szd-persons.json` by `tools/build-person-index.mjs` and searched while typing, with forms of address ignored.
+
+Rationale. The edition's own register carries persons without a GND record, corrects a wrong GND link in one place and is the form the Stefan Zweig Digital views resolve. A project register of our own would duplicate it. This supersedes ADR-005.
+
+Effect. All three persons of the example letter, including the addressee whose GND search had failed on "Frau Meingast", are found in the index.
+
+### ADR-009 Collections of the Stefan Zweig Digital holdings, one edition per derivation
+
+Context. The operator asked for collections whose objects show their state and can be switched, and first considered a medieval manuscript as a second collection.
+
+Choice. Operator, 2026-10-30: the SZD editor is developed as the real editor for the project and part of the Stefan Zweig Digital strategy, so editions are not mixed. Its collections follow the holdings, namely correspondence, life documents, works and the essay files, each with its own TEI profile. A medieval source becomes a derivation of its own when it is taken up.
+
+Rationale. One source configuration per edition keeps ADR-002 intact, and the differing TEI profiles of the holdings already test the collection model.
+
+Effect. Each collection is one folder under `docs/data/` (`korrespondenzen`, `lebensdokumente`, `werke`, `aufsatzablage`), and the document list groups by it. The example letter `o_szd.1222` stays at the root of `docs/data/`, where the checks open it through `?doc=`, and the working set records it under correspondence.
+
+### ADR-010 Authority by part, starting from a working set
+
+Context. szd-htr produces machine TEI for the four collections. Correcting it in a second place raises the question which copy is authoritative and how much enters the editor at first. SZD-split, the data repository of Stefan Zweig Digital, already holds the catalogue description of the same objects.
+
+Choice. The import scope was taken by the session as a reversible default on 2026-10-30. A document imported from szd-htr is from then on corrected here, and szd-htr stays the producer of raw transcriptions without receiving corrections back. The first import is a working set of about ten documents per collection, chosen for the variety of their TEI profiles. Authority is divided by part, as the Human User decided on 2026-10-30 and SZD-split records in `knowledge/governance.md` (commit `d2da6db4` on its branch `gams-www-split`). SZD-split is authoritative for the TEI header and the catalogue description, this repository for the transcription body. Both parts are merged into one document and validated together against the project ODD (One Document Does it all, the TEI customisation format), which lives in SZD-split. Its generated RELAX NG schema and action catalogue are pinned in this repository, with a drift check against `docs/data/actions.json`.
+
+Rationale. One authoritative place per part avoids duplicate versions that drift apart, and the catalogue stays with the archive staff who curate it. A working set is enough to settle the editorial rules on cases before the whole holdings are imported.
+
+Effect. The import and its provenance record are described in [data](data.md#sources). A rerun keeps files corrected here instead of overwriting them, and keeps the provenance row of a document whose source cannot be read this time. The imported file keeps the converter header. Header corrections belong in SZD-split. The [offline return](testing.md#offline-tei-return) builds a separate candidate with the catalogue header and checks it against TEI All. The ODD, the pinned schema and the drift check do not exist yet, so the editor checks against TEI All, the fallback of the schema list `source.schemas` (ADR-014). Delivery to GAMS stays open with the [editorial work](plan.md#editorial-work-of-the-szd-team).
+
+### ADR-015 An agentic layer beside the editor
+
+Context. On 2026-10-31 four LLM agents, started from a coding harness, annotated working copies of letters in the background by the rules of [annotation](annotation.md), some by editing the TEI directly, some by driving the editor headless, one by proposing first and applying through the editor. They read the same files, registers and authority services the editor uses and are measured by the same checks.
+
+Choice. Operator, 2026-10-31: „Wir haben jetzt dieses Tool, und wir können über den AI Harness jetzt auch hineingehen und Agents beauftragen, die im Hintergrund die Daten updaten und uns damit die Schnittstelle erlauben. Wir haben hier einen agentischen Layer, den wir verwenden und überprüfen können. […] Das ist eine zusätzliche Funktionalität, man muss es aber nicht so verwenden.“ Agents work on the files in the repository from outside the editor, and the editor is the place where a person reviews, corrects and accepts their work. The editor needs nothing from the agents and stays fully usable without them.
+
+Rationale. Files in Git, rules in the knowledge base and machine checks that run outside the browser give an agent the same interface a person has, so no agent integration has to be built into the editor. The editor keeps what an agent cannot provide, the reading against the facsimile and the act of acceptance (ADR-006).
+
+Effect. Agent results stay in working copies outside `docs/data/` until a person has reviewed them ([annotation](annotation.md#producer)). How the editor shows that an annotation came from an agent, and how a person accepts or rejects it, was left open here and is decided in [ADR-016](#adr-016-proposals-are-reviewed-one-by-one-with-the-review-recorded-in-resp).
+
+### ADR-017 The application is served from docs/
+
+Context. The operator decided on 2026-11-06 to make the repository public and to publish the editor through GitHub Pages. Served from the repository root, Pages would also deliver the knowledge base, the frozen evidence, the tools and the tests.
+
+Choice. Operator, 2026-11-06. The application lives in `docs/`, namely `docs/index.html`, `docs/css/`, `docs/js/`, `docs/data/`, `docs/schemas/` and `docs/vendor/`, and GitHub Pages publishes that folder. `knowledge/`, `evidence/`, `tools/` and `test/` stay at the repository root.
+
+Rationale. GitHub Pages publishes either the root or `docs/` of a branch, so the second choice keeps the published site to what a reader of the editor needs, and internal notes, review evidence and working material are never served as pages.
+
+Effect. ADR-001 holds inside `docs/`, which is served as the site root, so paths inside the application stay relative to it, such as `data/o_szd.1222.tei.xml` in the source configuration. Tools and tests stay at the root and address the application files under `docs/`. Research data under `docs/data/` keeps its exemption from line-ending conversion (ADR-004).

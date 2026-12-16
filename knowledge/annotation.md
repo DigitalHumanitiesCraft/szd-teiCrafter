@@ -1,6 +1,27 @@
+---
+title: Annotation
+project:
+  name: teiCrafter SZD
+  repository: https://github.com/DigitalHumanitiesCraft/szd-teiCrafter
+status: draft
+language: en
+created: 2026-10-31
+updated: 2026-12-16
+authors: [Christopher Pollin]
+generated-with: Claude Code (Claude Opus 5.5)
+method:
+  name: Promptotyping
+  url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
+template:
+  name: Domain knowledge template
+  version: 0.3
+  url: https://dhcraft.org/Promptotyping/templates/domain-knowledge.md
+related: [data, specification, plan]
+---
+
 # Annotation
 
-The rules by which persons, places, organisations and dates are marked in the transcription body. They follow the conventions of the Stefan Zweig Digital holdings where those exist (SZD-split `knowledge/data-model.md` and `collections.md`), and record the operator's choices of 2026-10-31 where they do not, including the cases that the first annotation run by LLM agents left open. They are a first stage that a project ODD with Schematron will take over (ADR-010). Works, letter metadata and LLM suggestions are later stages in [plan](plan.md).
+The rules by which persons, places, organisations and dates are marked in the transcription body. They follow the conventions of the Stefan Zweig Digital holdings where those exist (SZD-split `knowledge/data-model.md` and `collections.md`), and record the operator's choices of 2026-10-31 where they do not, including the cases that the first annotation run by LLM agents left open. They are a first stage that a project ODD with Schematron will take over (ADR-010), and they belong to the SZD edition. Works and letter metadata are later stages in [plan](plan.md#later-for-the-edition).
 
 ## Scope
 

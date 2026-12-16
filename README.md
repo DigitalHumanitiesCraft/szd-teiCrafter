@@ -1,10 +1,16 @@
 # teiCrafter SZD
 
-A TEI editing environment for the documents of [Stefan Zweig Digital](https://stefanzweig.digital),
-derived from [teiCrafter](https://github.com/DigitalHumanitiesCraft/teiCrafter): the TEI source
-on the left, the facsimile in an OpenSeadragon viewer on the right. Editor and research data live
+The editing tool of [Stefan Zweig Digital](https://stefanzweig.digital), with the TEI source on
+the left and the facsimile in an OpenSeadragon viewer on the right. Editor and research data live
 in one Git repository, so an edition team divides the documents, edits them in the browser and
 exchanges the results by commit and push.
+
+Stefan Zweig Digital is the first edition on the
+[teiCrafter](https://github.com/DigitalHumanitiesCraft/teiCrafter) editor core. The core was
+formed from this editor and is being made general there. Once it is ready, this repository will
+take it over as a versioned copy and keep only what belongs to the edition: its configuration,
+annotation actions, registers, data, annotation rules and evidence. Until then the editor here
+stays in its state of 12 December 2026.
 
 ## What it does
 
@@ -84,8 +90,7 @@ markers, the editor names them and the passage can be resolved in the XML view.
 ## Structure
 
 - `docs/index.html`, `docs/css/`, `docs/js/`: the editor, native ES modules without a build step. `docs/js/source.js`
-  and `docs/data/actions.json` hold everything specific to Stefan Zweig Digital; another edition
-  replaces these two files. The responsibilities of the modules are listed in ADR-002 of
+  and `docs/data/actions.json` hold everything specific to Stefan Zweig Digital. The responsibilities of the modules are listed in ADR-002 of
   `knowledge/specification.md`.
 - `tools/`: Node scripts for import and indexes, `check-annotated-copy.mjs` for agent-annotated
   copies, and `trial-run/` with the PowerShell scripts and guide of the local trial run.

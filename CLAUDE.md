@@ -1,8 +1,8 @@
-<!-- template: Vorlage Action-Layer v0.6, https://dhcraft.org/Promptotyping/promptotyping-document/action-layer -->
+<!-- template: Action layer template v0.7, https://dhcraft.org/Promptotyping/templates/action-layer.md -->
 
 # Project instructions for teiCrafter SZD
 
-teiCrafter SZD is a browser editor for TEI documents of the Stefan Zweig Digital collections with an IIIF facsimile, and a derivation of teiCrafter. Work follows Promptotyping, the documents in `knowledge/` hold specification and domain knowledge, and implementation follows from them. The operator decides on scope, design and acceptance.
+teiCrafter SZD is the tool of the Stefan Zweig Digital edition, a browser editor for the TEI documents of its collections with an IIIF facsimile, and the first edition on the teiCrafter core. Its relation to the core, today and after the takeover, is stated in `knowledge/project.md`. Work follows Promptotyping, the documents in `knowledge/` hold specification and domain knowledge, and implementation follows from them. The operator decides on scope, design and acceptance.
 
 ## Knowledge base
 
@@ -15,13 +15,14 @@ Read `knowledge/INDEX.md` at every session start, then the beginning of `knowled
 | Annotation rules | `knowledge/annotation.md` |
 | Interface | `knowledge/design.md` |
 | Checks | `knowledge/testing.md` |
-| Next steps | `knowledge/plan.md` |
+| Next steps, takeover of the core | `knowledge/plan.md` |
 | Open points | `knowledge/journal.md`, section `## Open` |
 
 ## Working rules
 
 - Open points: read `## Open` at the top of `knowledge/journal.md` at session start, verify source and target of every point used, integrate durable content first, then remove the point from `## Open`.
 - Journal: one entry per coherent transition with the fields that have content. Status, open tasks and detailed results belong in their own documents.
+- Until the takeover of the teiCrafter core, develop no interface or generic code here. Work on the edition, its data, rules, evidence and tests, and record a generic need under the needs of the edition for the core in `knowledge/plan.md`.
 - Keep edition specifics in `docs/js/source.js` and the annotation actions in `docs/data/actions.json`. A generic module that needs to know about Stefan Zweig Digital is a design error, report it.
 - Place a change in the module that owns it. The module map in ADR-002 of `knowledge/specification.md` is the one list of module responsibilities; update it when a responsibility moves.
 - Edits the application makes go through `editor.replace` or `editor.dispatch`, which mark them as application edits. The text view refuses every other command that changes the text unless it is typing, pasting, dropping, replacing or deleting.

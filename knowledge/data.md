@@ -6,17 +6,16 @@ project:
 status: draft
 language: en
 created: 2026-10-30
-updated: 2026-12-12
+updated: 2026-12-16
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Datengrundlage
+  name: Data template
   version: 0.3
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/data
-  alias: https://dhcraft.org/Promptotyping/#promptotyping-document-data
+  url: https://dhcraft.org/Promptotyping/templates/data.md
 knowledge-sources:
   institutions:
     Stefan Zweig Digital: https://stefanzweig.digital
@@ -24,7 +23,7 @@ knowledge-sources:
   vocabularies:
     GND: https://d-nb.info/gnd/
     lobid-gnd: https://lobid.org/gnd
-related: [project, specification]
+related: [project, specification, annotation]
 ---
 
 # Data
@@ -61,7 +60,7 @@ The HTR (Handwritten Text Recognition) output marks open editorial work in plain
 - Marker syntax the wraps cannot resolve, a leftover `~~`, `{` or `}`, mostly from a deletion or addition that runs over a line break, as in one life document, two works and one essay file of the working set.
 - Bracketed remarks of the transcription, such as `[Randnotiz links:]`, `[Handschriftliche Notiz am linken Rand:]`, `[Durchgestrichen: harte]`, `[eingefügt: hinaus]` and `[Unterschrift unleserlich]`. Brackets attached to a word, such as the supplied letters in „G[ro]d“, a number such as `[3500]`, and brackets in header titles such as „Briefregister [I]“ are no remarks.
 
-The editor counts all of these as open spots, searched in the transcription outside the header and comments, so a document carrying any of them is not ready for acceptance. It offers actions for the first three. A leftover marker is resolved by hand in the XML view. The other kinds have no encoding rule yet, so F8 selects them and the menu names the open rule, see [plan](plan.md#s4-editorial-rule-layer).
+The editor counts all of these as open spots, searched in the transcription outside the header and comments, so a document carrying any of them is not ready for acceptance. It offers actions for the first three. A leftover marker is resolved by hand in the XML view. The other kinds have no encoding rule yet, so F8 selects them and the menu names the open rule, see [plan](plan.md#editorial-work-of-the-szd-team).
 
 The editor adds `persName` whose `@ref` points to the person index entry, or to the GND for persons outside the index, `placeName` with a GND reference or, not yet linked, without `@ref`, and `date` with ISO values in `@when`, `@from` and `@to` or `@notBefore` and `@notAfter`. Which actions exist and which elements and attributes they write is data in `docs/data/actions.json`, checked against TEI All when the editor loads (ADR-013).
 

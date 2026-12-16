@@ -6,24 +6,23 @@ project:
 status: draft
 language: en
 created: 2026-10-30
-updated: 2026-12-12
+updated: 2026-12-16
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Design
+  name: Design template
   version: 0.3
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/design
-  alias: https://dhcraft.org/Promptotyping/#promptotyping-document-design
+  url: https://dhcraft.org/Promptotyping/templates/design.md
 topics: ["[[Scholar-Centered Design]]"]
 related: [specification, testing]
 ---
 
 # Design
 
-The editor is a working tool for long sessions in the source, closer to a desktop XML editor than to a publication site, and its interface gives the source and the image the space while controls stay compact.
+The editor is a working tool for long sessions in the source, closer to a desktop XML editor than to a publication site, and its interface gives the source and the image the space while controls stay compact. The sections from the design attitude to the open questions describe the editor in general, as it runs here today, and at the takeover of the teiCrafter core the core's design replaces them as a block. The section on the design of the SZD edition stays here.
 
 ## Design attitude
 
@@ -71,42 +70,51 @@ Source and facsimile are the content, and everything else is a control serving t
 
 ## Requirements from the Human User
 
-The Human User's words on the interface, kept verbatim where they were given, as the reference for later revisions.
+The Human User's words on the interface, kept verbatim where they were given, as the reference for later revisions. Each point carries its status. „In work in the core“ means that the branch `editor-header` of the teiCrafter core (commit `5163ceb`, whose full browser run was still pending) addresses it, and it stays so until the takeover brings that state here.
 
 ### Documents dialog, 2026-10-30
 
 „Das ist sehr gut. Es ist vielleicht ein bisschen voll. Vielleicht kann man das noch irgendwie optimieren und auch ein bisschen vereinheitlichen, sodass wir uns überlegen: Okay, bei einem anderen Projekt müsste es ja wiederum anders ausschauen, also diese Anzahl der Dokumente, welche Unter-Collections es gibt. Vielleicht sollte das User Interface jetzt hier gleich erklären, was das ist. Zum Beispiel könnte man ja jetzt rechts von „Aufsatzablage" ein weiteres Element haben mit einem Plus und „Weitere Collections einrichten". Dann haben wir ja gleich einen Tooltip, der uns gleich mal definiert, was überhaupt eine Collection ist. Das heißt: Wie können wir mit Tooltips arbeiten, um das User Interface eben besser zu vermitteln, damit man quasi die Logik besser hat, oder wo kann man sozusagen Funktionalitäten in das User Interface integrieren, so wie ich das gerade beschrieben habe? ... Vielleicht kann „In Bearbeitung" auch ein Icon sein, oder „Von 0 von 10 abgenommen" kann man vielleicht auch eher ein bisschen formaler beschreiben und solche Dinge.“
 
-Built on 2026-10-30 as described under interaction patterns. On the built dialog he then asked „was kann man hier noch optimieren“, relayed by the coordinating session as six points. The first was a defect and is fixed, the others are open.
+Status: built here on 2026-10-30 as described under interaction patterns. The branch `editor-header` of the core has since removed the chip „+ Weitere Collections einrichten“.
 
-- The state icon with its count stood on a line of its own above the title, so an entry took three lines. A generic rule for spans in an entry had put it into the first column, and since the fix it stands on the right beside title and meta line.
-- Pencil and orange list with a number are not self-explanatory. Each needs a definition on hover, focus and tap, and accepted needs a mark of its own.
-- „10 von 40 Dokumenten“ and „10 Dokumente“ in the group line repeat each other, and the group heading repeats the active chip.
-- The sort order is not visible.
-- „Collections“ in a German interface should read „Sammlungen“ or the project's term from the configuration.
-- Document date and last edit could join the meta line in compact form.
+On the built dialog he then asked „was kann man hier noch optimieren“, relayed by the coordinating session as six points.
+
+- The state icon with its count stood on a line of its own above the title, so an entry took three lines. A generic rule for spans in an entry had put it into the first column. Status: fixed here, the icon stands on the right beside title and meta line.
+- Pencil and orange list with a number are not self-explanatory. Each needs a definition on hover, focus and tap, and accepted needs a mark of its own. Status: in work in the core, where the state is named in words beside its icon and a draft carries no pencil.
+- „10 von 40 Dokumenten“ and „10 Dokumente“ in the group line repeat each other, and the group heading repeats the active chip. Status: in work in the core, where the count line names accepted documents and open spots only where there are any.
+- The sort order is not visible. Status: open.
+- „Collections“ in a German interface should read „Sammlungen“ or the project's term from the configuration. Status: in work in the core, whose interface says „Sammlungen“.
+- Document date and last edit could join the meta line in compact form. Status: open. The core's meta line now carries the shelf mark.
 
 ### Text view action menu, 2026-10-30
 
 „Für manche Sachen kann man vielleicht einfach nur Icons machen, weil eine Streichung ja etwas als eine semantische Annotation ist und man das vielleicht irgendwie sozusagen durchdenkt, wie man das am besten abbildet. So eine Streichung oder eine Kursivsetzung ist ja Standard, da kennt man ja die bekannten Icons. Vielleicht kann man ein paar andere auch auf Icons reduzieren und dann vielleicht sauberer nochmal mit Text arbeiten. Ich verstehe das P, O, D, S, U und E nicht. Also, Shortcuts haben wir keine, und das Icon haben wir ja schon.“
 
-Open. The visible key letters in the menu are to go, the menu stays on one line, each semantic annotation gets the representation that fits it, standard icons for deletion, addition, emphasis and uncertainty and text where an icon does not explain itself. Selections that start or end inside a word, observed as „ächst dahin“ and „tzungen, sp noc“, are to snap to word boundaries before actions are offered.
+- The visible key letters in the menu are to go. Status: open, the core's menu still shows them.
+- The menu stays on one line. Status: open.
+- Each semantic annotation gets the representation that fits it, standard icons for deletion, addition, emphasis and uncertainty and text where an icon does not explain itself. Status: in work in the core, which gives deletion, addition and uncertainty an icon.
+- Selections that start or end inside a word, observed as „ächst dahin“ and „tzungen, sp noc“, are to snap to word boundaries before actions are offered. Status: open, see [open questions](#open-questions).
 
 ### Actions dialog, 2026-10-30
 
 Asked „alles korrekt?“, the Human User confirmed the mapping of Person to `persName`, Ort to `placeName`, Datum to `date`, Streichung to `del`, Unsicher to `unclear` and Ergänzung to `add`. Seven points were relayed as open.
 
-- Raw patterns such as „löst ~~([^~\n<>]+?)~~“ are shown. The words „löst HTR-Marker ~~…~~“ belong in the list, the pattern at most in a tooltip.
-- The letter keys are editable fields without a label that he does not understand („Shortcuts haben wir keine“). They need the label „Taste“ or a place in a tooltip. In the text view a letter acts only while the menu holds the focus after Ctrl+. or F8, otherwise it types as in any editor, which endangers no data.
-- There is no icon column, although he wants icons for standard annotations.
-- The attributes editions usually need, `add/@place`, `del/@rend`, `unclear/@reason` and the normalisation of dates, are editorial rules for the SZD ODD (S4) and stay undecided.
-- „Geprüft gegen TEI All“ constrains almost nothing and should say so plainly until the ODD exists.
-- The primary button „Als Datei herunterladen“ should save to the configured location.
-- The explanatory paragraph is long and technical and should become one sentence with a defining tooltip.
+- Raw patterns such as „löst ~~([^~\n<>]+?)~~“ are shown. The words „löst HTR-Marker ~~…~~“ belong in the list, the pattern at most in a tooltip. Status: in work in the core, which shows the marker in readable form.
+- The letter keys are editable fields without a label that he does not understand („Shortcuts haben wir keine“). They need the label „Taste“ or a place in a tooltip. In the text view a letter acts only while the menu holds the focus after Ctrl+. or F8, otherwise it types as in any editor, which endangers no data. Status: in work in the core, whose list carries the column heading „Taste“.
+- There is no icon column, although he wants icons for standard annotations. Status: in work in the core.
+- The attributes editions usually need, `add/@place`, `del/@rend`, `unclear/@reason` and the normalisation of dates, are editorial rules for the SZD ODD (S4) and stay undecided. Status: with the [editorial work](plan.md#editorial-work-of-the-szd-team).
+- „Geprüft gegen TEI All“ constrains almost nothing and should say so plainly until the ODD exists. Status: open. The core's dialog no longer names the schema.
+- The primary button „Als Datei herunterladen“ should save to the configured location. Status: open, the core's dialog still downloads while no folder is chosen.
+- The explanatory paragraph is long and technical and should become one sentence with a defining tooltip. Status: in work in the core, where it reads as two short sentences.
 
 ## Open questions
 
 - Whether the text view should snap a selection to word boundaries itself or only explain, see the menu requirements above.
+
+## Design of the SZD edition
+
+The interface is German and speaks the edition's terms. The labels and descriptions of the four collections come from `source.collections`, the labels, letter keys and icons of the actions from the action registry, and the mark labels and badges of the text view, such as „Seite n“, „?“ and „Lücke“, from `source.textView` ([specification](specification.md#what-the-edition-configures)). The counter's tooltip names the kinds of open work the edition counts, here the HTR output of szd-htr still in the text. A saved document records the pseudonymous code entered through the „Kürzel“ button (ADR-018).
 
 ## Connection to the action layer
 
