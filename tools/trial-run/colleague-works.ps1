@@ -12,7 +12,7 @@ try {
     node (Join-Path $PSScriptRoot "helpers/colleague-deletion.cjs")
     if ($LASTEXITCODE -eq 2) { exit 0 }
     if ($LASTEXITCODE) { throw "Bearbeitung fehlgeschlagen." }
-    node tools/build-document-index.mjs | Out-Null
+    node tools/build-document-index.mjs docs --list tools/working-set.json | Out-Null
     git add docs/data/korrespondenzen/o_szd.504.tei.xml docs/data/index.json
     git commit --quiet -m "Resolve the first deletion in o_szd.504"
     git push --quiet

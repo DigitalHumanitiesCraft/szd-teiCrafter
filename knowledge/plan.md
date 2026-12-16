@@ -47,17 +47,28 @@ Done on 2026-12-16. The knowledge base separates what is general to the editor f
 
 ### Taking over the core
 
-Entry condition. Version 0.2.0 of the core is done. The edition is out of the core, the version file and the hash list are written, and the check `predecessor` of the core returns the same bytes as this editor at `2db102b` for the same scripted edits.
+Done on 2026-12-16 on the branch `core-takeover`, with version 0.2.0 of the core from commit `99d21e0` ([journal](journal.md#2026-12-16-takeover-of-the-teicrafter-core)). `docs/core/` is the copy of the core with its version file and hash list, `docs/index.html` its start page, `docs/edition/` the edition with its action registry and registers, and the files under `docs/data/` are byte-identical to their state before the takeover. The general requirements point to the core through the [table of the takeover](specification.md#takeover-of-the-general-requirements), design and testing keep only the sections of the edition, and the tests of the editor left this repository with its generic code ([testing](testing.md#checks-the-core-took-over)).
 
-- The generic code of this repository is replaced by the copy of the core with its version and hash list. The source configuration and the action registry move into the edition form the core defines.
-- The general requirements are replaced by those of the core through the [table of the takeover](specification.md#takeover-of-the-general-requirements), and the general sections of design and testing by the core's documents. The edition sections stay.
-- The tests of the editor leave this repository with the generic code, and this repository keeps only the tests of its edition.
+Still open before the branch goes into `main` and the public site changes:
 
-Exit condition. The hash check of the core copy passes, the checks of the core and of the edition pass on this repository, and the files under `docs/data/` are unchanged by the takeover.
+- The operator decides on merging `core-takeover` into `main`, which changes https://dhcraft.org/szd-teiCrafter/.
+- The core is still being extended towards its final 0.2.0 state. The final core replaces the present copy by the step below, followed by the checks of this repository.
+- The check `predecessor` of the core, named as the entry condition of the takeover, was not run in this repository and is to be confirmed from the core's own record.
+
+### Taking over a newer core
+
+A newer core replaces the copy in one step from a clone of teiCrafter at the wanted commit.
+
+```
+node tools/take-over-core.mjs PATH/TO/teiCrafter
+cd test && npm run check
+```
+
+The script stops before copying anything when the clone's core fails its own hash list or when `docs/core/` here differs from its hash list, so a local change to the core is never overwritten unnoticed. It replaces `docs/core/` file by file, copies the start page to `docs/index.html` and the core tools `core-manifest.mjs` and `build-document-index.mjs` into `tools/`, checks the copy against its hash list and records version, commit and file count in `tools/core-source.json`. Then the checks of this repository run, and a document index the new tool writes differently is rebuilt with `node tools/build-document-index.mjs docs --list tools/working-set.json`.
 
 ### Acceptance by the operator
 
-Entry condition. The takeover is done. The checks pass in full, and an independent review has driven the user tasks in the running editor, in both colour schemes and at 900 px, without the implementer's verdict, with its material findings fixed and rechecked.
+Entry condition. The takeover is in `main` with the final core of version 0.2.0. The checks pass in full, and an independent review has driven the user tasks in the running editor, in both colour schemes and at 900 px, without the implementer's verdict, with its material findings fixed and rechecked.
 
 The operator performs three tasks in Chrome or Edge on a clone of this repository. The local trial run built by `tools/trial-run/setup.ps1` (guide in `tools/trial-run/README.md`) can stage them in a sandbox.
 
@@ -87,11 +98,12 @@ This work belongs to the Stefan Zweig Digital team and to the operator as editor
 
 ## What is built
 
+- Since 2026-12-16 the editor is the teiCrafter core with this edition. What it offers is listed here as it was built in this repository before the takeover.
 - The editor with checks for well-formedness and TEI All, the IIIF facsimile following the caret, the action menu with HTR marker actions and the F8 queue, person annotation against the SZD person index, and saving in place with protection of unsaved work.
-- The working state as a badge (FR-15), acceptance into `revisionDesc` (FR-16, ADR-011), the line comparison, explained Git conflict markers, overwrite protection, and the [data safety guarantees](specification.md#data-safety-guarantees) after the adversarial review of the save path on 2026-10-30.
+- The working state as a badge (FR-15), acceptance into `revisionDesc` (FR-16, ADR-011), the line comparison, explained Git conflict markers, overwrite protection, and the data safety guarantees after the adversarial review of the save path on 2026-10-30, all of them carried by the core since the takeover ([specification](specification.md#requirements-general-to-the-editor)).
 - The working set in one folder per collection, imported byte-exact with provenance (ADR-009, ADR-010), the document list (FR-14) over `docs/data/index.json`, the start at the first page break (FR-17), the hanging indent (FR-18) and the partner guide in the README.
 - Annotation rules for persons, organisations, places and dates in [annotation](annotation.md), with unlinked marks counted as open work.
-- The public repository, served by GitHub Pages from `docs/` of `main` at https://dhcraft.org/szd-teiCrafter/ (ADR-017). Transcriptions and registers are delivered under CC BY 4.0 with attribution to Stefan Zweig Digital (`docs/data/IMPORT.md`, `docs/data/NOTICE.md`, `docs/data/register/NOTICE.md`). Facsimile images are only loaded live from GAMS and never delivered with the site or committed, which is also why screenshots of the evidence stay out of Git.
+- The public repository, served by GitHub Pages from `docs/` of `main` at https://dhcraft.org/szd-teiCrafter/ (ADR-017). Transcriptions and registers are delivered under CC BY 4.0 with attribution to Stefan Zweig Digital (`docs/data/IMPORT.md`, `docs/data/NOTICE.md`, `docs/edition/register/NOTICE.md`). Facsimile images are only loaded live from GAMS and never delivered with the site or committed, which is also why screenshots of the evidence stay out of Git.
 
 ## Needs of the edition for the core
 
@@ -106,7 +118,7 @@ Needs that came from work on this editor concern generic code, so they are raise
 
 - The operator is asked what "accepted" means for a letter, that is who may accept and how the acceptance names that person, and whether the check against TEI All is enough until a project schema exists (ADR-006, ADR-014, ADR-018). The answer does not hold up the acceptance of the editor.
 - The import scope and the authoritative place (ADR-010) and the place of the working state with the withdrawal of a stale acceptance (ADR-011) are built as reversible defaults, taken by the session on 2026-10-30 and 2026-10-31, and have not been confirmed by the operator.
-- The takeover depends on version 0.2.0 of the core.
+- The merge of the takeover into `main` and the replacement of the present core copy by the final core of version 0.2.0 depend on the operator and on the core.
 - The editorial work depends on SZD-split for the project ODD and for the correction of the register errors.
 
 ## How work is verified and accepted

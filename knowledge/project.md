@@ -34,11 +34,11 @@ teiCrafter SZD is the tool of the Stefan Zweig Digital edition, a browser editor
 
 ## Relation to the teiCrafter core
 
-This repository holds the original of the editor. It began as a small editor on freely licensed material, so that it could be shown and discussed without rights questions, and it is online in its state of 2026-12-12. The teiCrafter repository imported exactly this state (commit `2db102b`) as the starting state of its editor core and develops it there. The Wenzelsbibel editor, which also started from a copy of this editor, stays a separate product.
+This repository holds the original of the editor. It began as a small editor on freely licensed material, so that it could be shown and discussed without rights questions, and it was online in its state of 2026-12-12. The teiCrafter repository imported exactly this state (commit `2db102b`) as the starting state of its editor core and develops it there. The Wenzelsbibel editor, which also started from a copy of this editor, stays a separate product.
 
-The operator decided on 2026-12-16 that there is one editor. The core becomes general, the SZD edition is separated from it, and this repository then takes over the separated core as a copy with version and hash list. It keeps only its edition, namely the source configuration, the action registry, the registers, the data, the annotation rules, the evidence, the tests of the edition and the trial with the partners. The takeover follows version 0.2.0 of the core, in which the SZD edition is separated and kept as the larger test edition of the core, and comes before version 1.0. The documents keep their paths under `docs/data/`, and the operator accepts the editor once, on that new state.
+The operator decided on 2026-12-16 that there is one editor. The core becomes general, the SZD edition is separated from it, and this repository takes over the separated core as a copy with version and hash list. It keeps only its edition, namely the edition module, the action registry, the registers, the data, the annotation rules, the evidence, the tests of the edition and the trial with the partners. The documents keep their paths under `docs/data/`, and the operator accepts the editor once, on that new state.
 
-Today the takeover has not happened. This repository still holds the whole editor in its state of 2026-12-12, and until the takeover no interface or generic code is developed here. The order of the work is in [plan](plan.md).
+The takeover was carried out on 2026-12-16 on the branch `core-takeover` with version 0.2.0 of the core from commit `99d21e0`. Interface and generic code are developed in the core and come here only with a newer copy of it. The order of the remaining work, merging, the final core and the acceptance, is in [plan](plan.md).
 
 ## Data basis
 
@@ -84,7 +84,7 @@ The saved file remains plain TEI. Resolving facsimile and person references outs
 
 ## Technical realisation
 
-The editor is a static web page without a build step. Generic modules handle the code editor (CodeMirror 6, vendored as one bundle), TEI reading, IIIF resolution, the facsimile viewer (OpenSeadragon), validation (libxml2 compiled to WebAssembly) and GND search. Everything specific to Stefan Zweig Digital sits in the source configuration `docs/js/source.js` and the action registry `docs/data/actions.json`. This cut is what the teiCrafter core generalises, and the reasons for it are recorded in [specification](specification.md#adr-002-generic-modules-and-one-source-configuration).
+The editor is a static web page without a build step. Generic modules handle the code editor (CodeMirror 6, vendored as one bundle), TEI reading, IIIF resolution, the facsimile viewer (OpenSeadragon), validation (libxml2 compiled to WebAssembly) and GND search. Since the takeover these modules are the teiCrafter core, copied unchanged into `docs/core/`, and everything specific to Stefan Zweig Digital sits in the edition folder `docs/edition/`, with the edition module `edition.js` and the action registry `actions.json`. The core generalised the cut recorded in [specification](specification.md#adr-002-generic-modules-and-one-source-configuration).
 
 ## Scope of functions
 
@@ -100,4 +100,4 @@ The detailed requirements are in [specification](specification.md).
 
 ## Licence
 
-Code is under MIT (`LICENSE`). The TEI documents are CC BY 4.0 with attribution to Stefan Zweig Digital, Literaturarchiv Salzburg (`docs/data/NOTICE.md`, `docs/data/IMPORT.md`). Vendored libraries and the TEI schema keep their own licences, each documented in its `NOTICE.md`.
+Code is under MIT (`LICENSE`). The TEI documents are CC BY 4.0 with attribution to Stefan Zweig Digital, Literaturarchiv Salzburg (`docs/data/NOTICE.md`, `docs/data/IMPORT.md`). The core, its vendored libraries and the TEI schema keep their own licences, each documented in its `NOTICE.md` under `docs/core/`. The Digital Humanities Craft logo in the footer is not under the MIT licence, see `docs/edition/NOTICE.md`.

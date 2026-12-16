@@ -26,7 +26,7 @@ Push-Location $ich
 try {
     node tools/import-working-set.mjs $szdHtr
     if ($LASTEXITCODE) { throw "Import fehlgeschlagen." }
-    node tools/build-document-index.mjs
+    node tools/build-document-index.mjs docs --list tools/working-set.json
     if ($LASTEXITCODE) { throw "Dokumentliste nicht gebaut." }
     Write-Host ""
     Write-Host "Geaenderte Dateien in deiner Arbeitskopie:"

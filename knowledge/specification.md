@@ -23,116 +23,51 @@ related: [project, data, annotation, design, testing, plan]
 
 # Specification
 
-The editor serves one task chain, opening a document of the Stefan Zweig Digital holdings, correcting and annotating its TEI beside the facsimile, checking it and saving it into the repository. Requirements and decisions change at different rates, so requirements stay stable while decisions grow monotonically below. The first half of this document holds what is general to the editor, as it runs in this repository today. The teiCrafter core develops this part from the state imported at `2db102b`. At the takeover the core's specification replaces it requirement by requirement through the [table of the takeover](#takeover-of-the-general-requirements), and each identifier stays resolvable there, because code comments and the core cite it. The second half holds what belongs to the Stefan Zweig Digital edition and stays here, including the [rules of the edition](#rules-of-the-edition-inside-general-requirements) that the general requirements name.
+The editor serves one task chain, opening a document of the Stefan Zweig Digital holdings, correcting and annotating its TEI beside the facsimile, checking it and saving it into the repository. Since the takeover of the teiCrafter core this repository runs the editor as an edition on a copy of the core under `docs/core/`, and what the editor does in general is specified by the core. This document holds what belongs to the Stefan Zweig Digital edition, the rules of the edition that general requirements name, and the decisions taken in this repository, including those the core has carried since the takeover.
 
 ## Requirements general to the editor
 
-### Functional requirements
+The general requirements of this editor, FR-01 to FR-26 without the requirements of the edition, NFR-01 to NFR-05, the data safety guarantees and the scope of functions, were replaced at the takeover by the requirements of the core, whose text stands in the [specification of the core](https://github.com/DigitalHumanitiesCraft/teiCrafter/blob/main/knowledge/specification.md). Code comments of the core, the evidence of this repository and earlier journal entries cite the old identifiers, so each stays citable through the table below, and its old text remains in this document at commit `2db102b`.
 
-- FR-01: The editor opens a TEI file in UTF-8 and shows its source with XML highlighting, line numbers and folding. Each opened document starts with its own undo history. The editor starts without a document and offers opening a TEI file or choosing one from the document list; until a document is open, saving, proposals and the working state are out of reach (operator, 2026-11-06). The parameter `?doc=` opens a TEI file under `data/` directly. Acceptance criterion: the start shows no document and no error, `?doc=data/o_szd.1222.tei.xml` opens the example letter, a file opened through the open action replaces it, undo after opening another document leaves that document unchanged, and a file that is not UTF-8 or declares another encoding is refused with a message while the open document stays.
-- FR-02: Well-formedness is checked while typing. Acceptance criterion: a malformed position is underlined in the text, the check button names the line, and activating it moves the caret there.
-- FR-03: The document can be validated against the strictest configured schema that loads, with TEI All as the fallback, in a worker that prepares the schema at start (ADR-014), so the interface stays responsive while it compiles. A valid result names the schema, and a fallback result says that it constrains little. Acceptance criterion: the first validation of a session leaves the editor responsive, each schema error is listed with a line link and underlined in the text, and any later edit marks the result as outdated. The result belongs to the exact text it ran on, so undoing back to that text shows it again, and a check pending from typing does not discard it.
-- FR-04: The facsimile loads from a IIIF Presentation manifest (v2 or v3), a IIIF Image API service or a plain image URL, and for SZD objects the manifest is derived from the TEI. Acceptance criterion: the example letter shows its GAMS images without user input.
-- FR-05: The facsimile follows the caret. Acceptance criterion: the shown page is the one whose `pb` precedes the caret.
-- FR-07: Saving writes back into the opened file where the browser supports the File System Access API, and downloads the file elsewhere. Saving is always possible, whatever state the document is in (ADR-008). Unsaved work is marked until saved, Ctrl+S saves, and closing the tab with unsaved work asks first. After a download the unsaved mark stays and the status says that arrival is not confirmed, and while a save runs no other document opens ([data safety guarantees](#data-safety-guarantees)). The save confirmation names the working state of the saved text. Acceptance criterion: after saving, `git diff` shows only the edits.
-- FR-08: Text and facsimile share the width through a movable split, and the facsimile can be hidden and restored. Acceptance criterion: dragging to the right edge hides it, and an always visible edge button restores it.
-- FR-09: A text selection offers its annotation actions in a menu at the selection, reachable with Ctrl+. and arrow keys. The actions come from the action registry (ADR-013), whose actions in this edition stand in the [rules of the edition](#rules-of-the-edition-inside-general-requirements). When the selection carries an HTR marker, the matching action is suggested and the marker syntax is removed on wrapping. A selection may span line breaks, so a name broken across lines becomes one element holding the `lb`. A pointer selection that spans other markup opens no menu and no message, and an explicit request names the reason in the neutral tone, in the text view in terms of paragraphs and marked passages, with the menu's actions disabled so the next letter typed changes nothing. Acceptance criterion: `~~x~~` becomes `<del>x</del>`, `x[?]` becomes `<unclear>x</unclear>`, `{x}` becomes `<add>x</add>`, dragging across paragraphs in the text view leaves the status line unchanged, and a name across a line break is marked as one `persName`.
-- FR-10: The open work of the transcription is counted, and F8 or the counter selects the next spot and offers its action. Open work comprises the HTR markers of the wraps, three kinds without an encoding rule yet, a standalone `[?]` or `[?n?]`, a gap `[...]` or `[...n...]` and a bracketed HTR remark such as `[Randnotiz links:]`, every `~~`, `{` or `}` the wraps leave unresolved, such as a deletion running over a line break, and every person, organisation or place without `@ref` and every date without a value ([annotation](annotation.md)), all searched outside header, comments, CDATA and processing instructions. For a kind without an action the menu says that its rule is open, and Enter does nothing. On a mark without its reference F8 opens the card of the mark in the text view, whose „Ändern“ links it. Acceptance criterion: working through the example letter with F8 and Enter leaves no marker, the saved file equals the original transformed by the marker rules, and a document with gaps counts them and names the open rule when F8 selects one.
-- FR-11: The changes since the document was opened or last saved can be shown as a line comparison before a commit. Acceptance criterion: after one annotation the view lists exactly one removed and one added line with their old and new line numbers, a line link returns to the text, and after saving the view reports no changes.
-- FR-12: Git conflict markers are recognised when a file is opened and while editing, and explained as two versions of one passage. Start and end markers take Git's form, seven signs followed by a space and a label or by the line end, and count on their own, so a marker left from a partial resolution is still found. A line `=======` counts only after an open start marker, since elsewhere it is ordinary text. Acceptance criterion: the check button and the status name the first marker line, each marker line is listed with a link and underlined, and deleting one version with its markers leaves a well-formed document.
-- FR-13: Saving in place never overwrites a file that changed on disk since it was opened or last saved without asking. Acceptance criterion: after the file's modification time changes, saving asks with the choices cancel, save as a new file and overwrite. Cancelling writes nothing and keeps the editor's text, overwriting writes it, and the next save writes without asking again. A change during a permission prompt or while the write stream opens aborts the stream and asks, through the write loop of the [data safety guarantees](#data-safety-guarantees).
-- FR-14: A document list opened from the header offers the documents of the repository by collection, each with title, object id, pages, open work and working state, searchable by title, shelf mark and object id and filterable by collection and by state (with open work, in progress, accepted). Acceptance criterion: typing part of a title, shelf mark or object id narrows the list to the matching documents and the count names how many of all are shown, a collection chip shows only that collection, the state selector keeps only documents with open work or only accepted ones, each collection heading names how many of its documents are accepted, the open document is marked, and choosing another document over unsaved work asks first, where cancelling keeps the open document with its edit and confirming loads the chosen one together with its facsimile.
-- FR-15: The working state of the open document is shown in the header as a badge, namely in progress with its reason (not well-formed, open work including local reference errors, not yet validated), ready for acceptance, accepted, or accepted and changed since (ADR-006, ADR-008). Acceptance criterion: the badge follows every edit and validation, and its words name the state without relying on colour. A document with open work names their number, one without open work names the missing validation, a valid one reads ready for acceptance, validating an accepted document keeps it accepted, a file stored as accepted opens as accepted, and an edit after acceptance reads „Abgenommen | seither geändert“. Saving a text changed since its acceptance sets the stored status back to `draft` and says so in the confirmation, so a file never claims an acceptance of a text nobody accepted, and the document can be accepted again. Open work count every kind of open work of FR-10.
-- FR-16: A document that is well-formed, free of open work and local reference errors and valid against the loaded schema can be accepted. Acceptance writes `revisionDesc/@status="approved"` and a dated `change` into the TEI, creating `revisionDesc` where it is missing as the last child of the header (ADR-011), in one transaction that one undo takes back, dated in the local calendar. Acceptance criterion: the accept action appears only in the ready state and disappears after accepting. The saved file equals the original plus one `revisionDesc` with `status="approved"` holding one `change` with the date in `@when` and `status="approved"`, and it stays valid against TEI All. A document that already has a `revisionDesc` gets the status set on it and the `change` added inside it, inside its `listChange` where there is one, instead of a second `revisionDesc`, and an empty `<revisionDesc/>` is opened to hold the `change`. The accept action first runs the pending well-formedness check and refuses unless the document is still ready, so an edit inside the check's delay is never accepted on an older validation. Tags in comments, CDATA and processing instructions do not count, a status in single quotes is replaced, and a `>` inside an attribute value does not end the tag. Acceptance reports success only when the parsed document then carries `status="approved"`, and it validates the accepted text again and reports an error if that text is invalid.
-- FR-17: An opened document starts with the caret at its first page break, or at the start of the body where it has none. Acceptance criterion: after opening, the caret stands on the line of the first `pb`, the text pane shows it, and the facsimile its first page.
-- FR-18: With line wrapping on, a wrapped line continues under the start of its own content plus a small hang. Acceptance criterion: a long indented line in the body wraps with its continuation indented beyond its first character.
-- FR-19: A segmented control „XML | Text“ at the left of the text toolbar switches between the source and a text view of the same document (ADR-012). The text view shows only the body text in a book face with a reading measure, without line numbers, hides header, facsimile list and tags, draws a page break as a divider „Seite n“ that turns the facsimile on a click, and lets the facsimile follow the caret and the page in view. XML opens first, and the choice is remembered per browser. Acceptance criterion: after switching, no tag and no header text is visible, the selection is the same, an annotation made in the text view is undone from the XML view and redone, and a second page in the same browser opens in the text view.
-- FR-20: The text view sets a document in lines, breaking at each `lb`, or in flowing paragraphs. A document with `lb` in its body opens in lines and one without in flowing text, and a changed choice is remembered per browser for each of the two kinds. Acceptance criterion: the example letter opens in lines, the same letter without `lb` in flowing text, and a letter opened after choosing flowing text keeps it.
-- FR-21: Marked passages in the text view carry their own style, persons a blue underline, places a double underline, dates a thin underline, deletions a strike, additions raised, unclear readings a dotted underline, and open work an orange dashed underline with a badge „?“ for an uncertain reading and „Lücke“ for a gap. Orange means open and nothing else. Hover or Enter on a marked passage opens a card with its kind, its identity from the person index or the GND, or „noch nicht verknüpft“, a note on attributes kept in the XML view, and the actions „Ändern“ and „Entfernen“. Escape returns to the text. Acceptance criterion: Enter on an annotated person shows its index identifier with the focus on the first action, „Entfernen“ unwraps the element in one undoable step, and Escape returns the focus to the text.
-- FR-24: A settings view „Aktionen“ in the header lists the entries of the action registry with a switch, label and letter key, and refused entries with their reason. Changes apply to the menu at once. Saving writes `docs/data/actions.json` in place when the repository folder was chosen and downloads it otherwise, with the protections of document saving. An action whose element or attributes the configured schema does not know is refused at load. Acceptance criterion: switching Streichung off removes it from the menu and names the switch at a `~~` marker, the saved registry differs only in that value, switching it on again saves the file byte-identical, and an added action for an element `foobar` is listed as refused and missing from the menu.
-- FR-26: A proposal file of an outside producer, such as an LLM agent, can be loaded for the open document (ADR-016). Its proposals are anchored at their offsets or by text and context, shown in violet with a dashed outline without changing the text, and counted as open work. F8 or a click opens the card of a proposal with element, identity, basis and doubt; Enter accepts it, writing the markup with `@resp` naming producer and review and declaring both roles in `titleStmt`, Delete rejects it, and „Ändern“ opens the action's dialog, whose result is the person's own annotation. A proposal that claims a review, carries `@resp` or an attribute outside its action, belongs to another document or no longer matches the text is not placed. An edit inside a proposal withdraws it, and a review log of the decisions can be saved. Acceptance criterion: in the example letter a file with two proposals and one claiming a review loads two, Delete rejects one without changing the text, Enter accepts the other with exactly its markup and the two declarations, the log names both decisions, and the result is valid against TEI All.
+### Takeover of the general requirements
 
-### Non-functional requirements
-
-- NFR-01: The editor runs as static files without a build step. Measure: serving the folder `docs/` with any static server is enough, on GitHub Pages and GitLab Pages alike (ADR-017).
-- NFR-02: No runtime CDN and no API key. Measure: all libraries and the person index are local files, and network calls go only to the IIIF service of the opened document and, on request, to lobid-gnd.
-- NFR-03: Saving preserves every byte the user did not edit. Measure: the browser check compares the saved file with the original.
-- NFR-04: Keyboard operation for every action, visible focus, light and dark mode, and a usable narrow view without horizontal page scrolling. Measure: the browser check and the acceptance list in [testing](testing.md).
-- NFR-05: Document size. The editor is meant for documents up to about 1 MB, where checking, validation and the text view respond without a noticeable stall. Up to about 5 MB the XML view stays workable with a short stall after each typing pause, while the text view becomes sluggish. From about 20 MB the check after each pause takes seconds and the text view is unusable, so such documents are outside the editor's range until the research items in [plan](plan.md#needs-of-the-edition-for-the-core) are done. The largest document of the szd-htr results is well below 1 MB. Measure: `test/size-check.mjs`, last run on 2026-10-31.
-
-### Data safety guarantees
-
-The editor guarantees the following for the files it opens and saves. Each guarantee has a regression check named in [testing](testing.md#what-is-guaranteed).
-
-- Saving writes exactly the editor text, and an unedited file is saved byte-identical, including a UTF-8 byte order mark and line endings of any kind or mixture.
-- Only UTF-8 opens. Invalid bytes, UTF-16 and a declaration of another encoding are refused before the document replaces the open one, because decoding them would change characters on saving.
-- Inserted line breaks, from typing, pasting, annotation actions or acceptance, take the document's line ending, which is the majority ending of the file. A file with mixed endings keeps them, the status names the mixture on opening, and lines are counted as the XML parser counts them, so error lines and jumps agree.
-- A save belongs to the document it started on. While it runs, no other document opens, and a save that ends after a document change updates no state of the new document.
-- Undo stays within the open document.
-- In-place saving asks before overwriting a file changed on disk, also when the change falls between the comparison and the opened write stream. A failed write aborts the stream, so the file on disk stays as it was.
-- A download keeps the text marked unsaved, because the browser may still cancel it.
-- Acceptance happens only on a text whose validation is current, and only a recognised `revisionDesc` outside comments receives it. A text changed since its acceptance is saved as `draft`.
-- A document chosen from the list opens only if it is still the latest request, and text typed while it loads is not replaced without asking again. Facsimile results for a document opened meanwhile are dropped.
-- The text view changes nothing by itself. It works on the same editor state as the XML view, so saving, line endings, byte order mark, undo and the validation tied to the exact text hold unchanged in both views. Typed and pasted text becomes text, with `<`, `>` and `&` written as references, and Enter writes an `lb` in the document's line ending. Only typing, pasting, dropping, replacing, deleting, undo, redo and the application's own edits reach the document. Editor commands that act on source lines, such as commenting out or copying a line, are refused, because they would act on markup the view hides. An edit that would cut hidden markup or reach outside the body is refused with a calm status, only deletions that remove whole elements pass, and text typed at the visual end of a paragraph stays in that paragraph.
-- Documents and the action registry are written through one loop, `guardedWrite` in `docs/js/files.js`, with write permission first, the file on disk compared before writing and again once the stream is open, a question before overwriting a changed file, and an aborted stream on failure. Documents compare the modification time, the registry its content. An unchanged registry is written back byte-identical.
-- Annotation dialogs and the mark card act only on a passage that is still where it was when they opened, and edit positions are document positions also in a CRLF file.
-
-Limits. Overwrite protection rests on the modification time, so a file replaced with identical time escapes it. A download cannot be confirmed at all. Minority line endings in a mixed file appear as marked placeholders inside an editor line, so the editor's line numbers can differ from the parser's in such a file, while the problem list and its jumps follow the parser. The validation result is kept for the last validated text only, so undoing to an earlier validated text asks for validation again.
-
-### Scope of functions
-
-### Text pane
-
-Purpose. Editing the TEI source, in the XML view or the text view.
-
-Data. The opened TEI file, see [data](data.md).
-
-Interaction. Typing with auto-closing tags and element suggestions after `<`, search with Ctrl+F, folding, code zoom by buttons or Ctrl and mouse wheel, and line wrapping, on by default with the hanging indent of FR-18. The caret start, the checks, the action menu, the counter of open work, the comparison and saving follow FR-17, FR-02, FR-03, FR-09, FR-10, FR-11 and FR-07. Questions before discarding or overwriting work appear in a modal dialog whose first, focused choice is the safe one.
-
-Limits. Suggestions cover the element set of the source configuration. Schema-driven suggestions for all of TEI are not implemented. The comparison is line-based and compares with the text as opened or last saved in this session. A Git revision is not compared. Git conflicts appear in the problem list rather than the F8 queue, because they make the document malformed and are resolved by deleting lines. The limits of overwrite protection are under [data safety guarantees](#data-safety-guarantees).
-
-### Document list
-
-Purpose. Finding the next document to work on and seeing how far each collection is.
-
-Data. `docs/data/index.json`, generated from the working set and the files, see [data](data.md#sources).
-
-Interaction. A button in the header opens the list of FR-14 as a modal dialog. The search field is focused on opening, arrow keys move between it and the entries, and choosing an entry opens the document.
-
-Limits. The list reflects the index as last built. Only the entry of the open document is updated from the editor, so the state of other documents changes in the list after the index is rebuilt. A document loaded from the list is saved by download or to a chosen file, and in-place saving needs the document opened from the local clone with the open action.
-
-### Facsimile pane
-
-Purpose. Reading the original beside the source.
-
-Data. Images from the IIIF manifest of the object (FR-04).
-
-Interaction. Page navigation, zoom in, zoom out and fit from the toolbar, rotation in 90 degree steps, and the image source behind an icon that opens its field in the toolbar row in place of the view controls. Following the caret and hiding and restoring through the split are FR-05 and FR-08.
-
-Limits. Text and image are linked by page. Zones within a page are not linked.
-
-
-### Text view
-
-Purpose. Reading and annotating the transcription without seeing tags (ADR-012).
-
-Data. The open document, through the same editor state as the XML view.
-
-Interaction. View and layout switch as in FR-19 and FR-20. Selection, action menu, F8, the counter and the dialogs work as in the XML view. Enter on a marked passage opens its card (FR-21), elsewhere it starts a new line with `lb`. Copying gives plain text.
-
-Limits. Structure, header, attributes beyond those of the actions and conflicts are edited in the XML view, and the text view says so in place. A malformed document cannot enter it, and a document that becomes malformed there, for instance by undo, returns to the XML view with the reason. Two paragraphs cannot be joined in it. Decorations are rebuilt from the whole text on every edit, which the largest works of the working set will show first.
-
-### Action settings
-
-Purpose. Choosing which annotation actions the menu offers and how they are named.
-
-Data. `docs/data/actions.json`, checked against the configured schema (ADR-013).
-
-Interaction. A header button opens the list of FR-24. Each entry shows, after its switch, label and letter key, its element, dialog, views and the marker it resolves. A folder button chooses the repository for in-place saving.
-
-Limits. Elements, attributes, dialogs and markers are edited in the file, and the view changes only switch, label and key. The schema check of ADR-013 does not decide whether an element may stand where an action puts it.
+| Here | Core |
+| --- | --- |
+| FR-01 | TC-FID-03, TC-FID-05, TC-EDT-01 |
+| FR-02 | TC-VAL-01 |
+| FR-03 | TC-VAL-02, TC-VAL-04, TC-VAL-05 |
+| FR-04, FR-05 | TC-FAC-01 |
+| FR-07 | TC-SAV-01, TC-SAV-05, TC-SAV-07, TC-NFR-02 |
+| FR-08, FR-17, FR-18 | Interface of the core, without a requirement of its own |
+| FR-09 | TC-EDT-02, TC-EDT-03 |
+| FR-10 | TC-EDN-05, TC-VAL-06 |
+| FR-11, FR-12 | TC-TEAM-01 |
+| FR-13 | TC-SAV-06 |
+| FR-14 | Document list of the core, interface without a requirement of its own |
+| FR-15, FR-16 | TC-SAV-04, TC-VAL-03 |
+| FR-19, FR-20 | TC-EDT-01, TC-EDT-05 |
+| FR-21 | TC-EDT-07 |
+| FR-24 | TC-EDT-02 |
+| FR-26 | TC-PRO-01 |
+| NFR-01 | TC-NFR-01 |
+| NFR-02 | TC-SEC-01, TC-SEC-05 |
+| NFR-03 | TC-FID-01, TC-FID-02 |
+| NFR-04 | TC-NFR-05 |
+| NFR-05 | TC-NFR-04 |
+| Data safety guarantees | TC-FID-01 to TC-FID-06, TC-SAV-02 to TC-SAV-07, TC-SEC-02 |
+| ADR-001, ADR-003 | TC-NFR-01, TC-SEC-05 |
+| ADR-002, ADR-013 | TC-EDN-01, TC-EDN-02, TC-EDT-02 |
+| ADR-004 | TC-TEAM-01 |
+| ADR-008, ADR-011 | TC-SAV-01, TC-SAV-04 |
+| ADR-012 | TC-EDT-01 |
+| ADR-014 | TC-VAL-02 |
+| ADR-016 | TC-PRO-01 |
+| ADR-018 | TC-EDN-05 |
 
 ## Decisions general to the editor
+
+These decisions were taken in this repository before the takeover, and the core has carried them since then under the identifiers the table above names. Their records stay here as the account of how and by whom each was taken. Paths in them name the editor as it stood at commit `2db102b`, whose modules now live in `docs/core/js/` with changed names and responsibilities, described in the [architecture of the core](https://github.com/DigitalHumanitiesCraft/teiCrafter/blob/main/knowledge/architecture.md).
+
 
 ### ADR-001 Static site without a build step
 
@@ -152,24 +87,7 @@ Choice. All edition-specific knowledge lives in `docs/js/source.js` and the data
 
 Rationale. A derivation for another edition replaces one file and the registry, and the generic modules can later move into the teiCrafter base.
 
-Effect. This module map is the one place that says which module owns what. A change goes into the module that owns it. The teiCrafter core imported this cut at `2db102b` and turns the source configuration into the edition folder of its edition contract.
-
-| Module | Owns |
-|---|---|
-| `docs/js/app.js` | Composition root: loads the registry, creates editor, viewer and dialogs and connects them, and keeps what concerns the open document as a whole, namely the checks and problem list, Git conflict explanation, the working-state badge with acceptance and its withdrawal on saving, the counter of open work with F8, the facsimile of the open document, the view switch and `documentOpened` |
-| `docs/js/files.js` | Opening, loading and saving in place or by download, `decodeXml` and `encodeXml` at the byte boundary, `guardedWrite`, the one write loop with overwrite protection that the registry uses as well, `mayDiscard`, the unsaved mark, Ctrl+S and `beforeunload` |
-| `docs/js/state.js` | Pure working-state functions, `openSpots`, `workingState`, `acceptanceEdits`, `withdrawalEdits` and `storedStatus`, shared with the document index tool and the tests |
-| `docs/js/actions.js`, `docs/js/schema.js` | Reading and checking the action registry, marker detectors, wrapping and attribute edits, and the check of actions against the RELAX NG schema |
-| `docs/js/textview.js` | The text view on the one editor state, with its edit guard |
-| `docs/js/markcard.js` | The card of a marked passage, described from its registry action |
-| `docs/js/proposals.js`, `docs/js/review.js` | Proposals of an outside producer (ADR-016): reading and anchoring a proposal file, the editor state that holds and withdraws them, the declarations an acceptance adds, and the card, decisions and review log |
-| `docs/js/docs.js`, `docs/js/menu.js`, `docs/js/person.js`, `docs/js/place.js`, `docs/js/datedialog.js`, `docs/js/settings.js`, `docs/js/changes.js` | Document list, action menu, authority dialog for persons and organisations, place and date dialogs, action settings and comparison dialog |
-| `docs/js/editor.js` | The CodeMirror editor, its theme and the marking of application edits |
-| `docs/js/validate.js`, `docs/js/validate-worker.js` | Choosing the schema of the source configuration (ADR-014) and validating against it in a module worker that keeps the compiled schema for the session |
-| `docs/js/tei.js`, `docs/js/iiif.js`, `docs/js/viewer.js`, `docs/js/split.js`, `docs/js/gnd.js`, `docs/js/register.js`, `docs/js/diff.js`, `docs/js/dates.js` | TEI facts, IIIF resolution, image viewer, split, GND search, register search, line comparison, date parsing |
-| `docs/js/concepts.js`, `docs/js/ui.js` | The defined terms of the tooltips, and shared helpers (`$`, `setStatus`, `ask`, `arrowNavigation`, `renderResults`) |
-
-Open work is a list of detectors, each with a key, a label, a `find` function and an optional menu action, which `openWorkFor(actions)` in `docs/js/source.js` builds from the markers of the action registry, the kinds without an encoding rule and the marker syntax the actions leave unresolved (ADR-013). `docs/index.html` remains the edition's page and carries its title and placeholders.
+Effect. The teiCrafter core imported this cut at `2db102b` and turned the source configuration into the edition folder of its edition contract. In this repository the edition is `docs/edition/edition.js` with the files it names ([what the edition configures](#what-the-edition-configures)), and the module map of the editor is the architecture of the core.
 
 ### ADR-003 CodeMirror 6 as a vendored bundle
 
@@ -276,7 +194,7 @@ Effect. The declaration text and the identifier prefix live in `editorRecord` of
 
 These rules belong to the Stefan Zweig Digital edition, although the general requirements and decisions above name them. They stay here when the general half is replaced.
 
-- FR-09. The registry `docs/data/actions.json` holds the actions Person, Ort, Organisation, Datum, Streichung, Unsicher and Ergänzung. The HTR markers of szd-htr resolve as `~~x~~` to `<del>x</del>`, `x[?]` to `<unclear>x</unclear>` and `{x}` to `<add>x</add>`, and a name across a line break becomes one `persName` holding the `lb`.
+- FR-09. The registry `docs/edition/actions.json` holds the actions Person, Ort, Organisation, Datum, Streichung, Unsicher and Ergänzung. The HTR markers of szd-htr resolve as `~~x~~` to `<del>x</del>`, `x[?]` to `<unclear>x</unclear>` and `{x}` to `<add>x</add>`, and a name across a line break becomes one `persName` holding the `lb`.
 - FR-10. Open work in this edition is the HTR markers of the wraps, the three kinds without an encoding rule yet, a standalone `[?]` or `[?n?]`, a gap `[...]` or `[...n...]` and a bracketed HTR remark such as `[Randnotiz links:]`, every `~~`, `{` or `}` the wraps leave unresolved, every person, organisation or place without `@ref` and every date without a value ([annotation](annotation.md)).
 - FR-21. Persons carry a blue underline, places a double underline, dates a thin underline, deletions a strike, additions are raised, unclear readings a dotted underline and open work an orange dashed underline with a badge „?“ for an uncertain reading and „Lücke“ for a gap. The card names the identity from the person index of Stefan Zweig Digital or the GND, or „noch nicht verknüpft“.
 - ADR-012. The operator's answers of 2026-10-30 set the defaults of this edition, XML first, lines where a document has `lb` and flowing text where it has none, and the place action from the start. The editorial rules for places stay with the SZD team and the operator.
@@ -284,46 +202,11 @@ These rules belong to the Stefan Zweig Digital edition, although the general req
 - ADR-016. Accepting writes `@resp="#resp-agent-annotation #resp-editor-review"` and declares both roles as `respStmt` in `titleStmt`. The header part belongs to SZD-split (ADR-010), so the project ODD has to allow `@resp` and `respStmt` there, and a Schematron rule should check that every `@resp` token resolves. The SZD agents identify persons and places themselves, so the person's review is the only safeguard on an identification.
 - ADR-018. The code is entered through the button „Kürzel“ and declared as `<respStmt xml:id="editor-E01">`, with the prefix and the declaration text in `editorRecord` of the edition. The mapping from code to person stays with the SZD team.
 
-### Takeover of the general requirements
-
-At the takeover each general requirement is replaced by the requirement of the core named here, whose text stands in the [specification of the core](https://github.com/DigitalHumanitiesCraft/teiCrafter/blob/main/knowledge/specification.md). An identifier stays citable through this table.
-
-| Here | Core |
-| --- | --- |
-| FR-01 | TC-FID-03, TC-FID-05, TC-EDT-01 |
-| FR-02 | TC-VAL-01 |
-| FR-03 | TC-VAL-02, TC-VAL-04, TC-VAL-05 |
-| FR-04, FR-05 | TC-FAC-01 |
-| FR-07 | TC-SAV-01, TC-SAV-05, TC-SAV-07, TC-NFR-02 |
-| FR-08, FR-17, FR-18 | Interface of the core, without a requirement of its own |
-| FR-09 | TC-EDT-02, TC-EDT-03 |
-| FR-10 | TC-EDN-05, TC-VAL-06 |
-| FR-11, FR-12 | TC-TEAM-01 |
-| FR-13 | TC-SAV-06 |
-| FR-14 | Document list of the core, interface without a requirement of its own |
-| FR-15, FR-16 | TC-SAV-04, TC-VAL-03 |
-| FR-19, FR-20 | TC-EDT-01, TC-EDT-05 |
-| FR-21 | TC-EDT-07 |
-| FR-24 | TC-EDT-02 |
-| FR-26 | TC-PRO-01 |
-| NFR-01 | TC-NFR-01 |
-| NFR-02 | TC-SEC-01, TC-SEC-05 |
-| NFR-03 | TC-FID-01, TC-FID-02 |
-| NFR-04 | TC-NFR-05 |
-| NFR-05 | TC-NFR-04 |
-| Data safety guarantees | TC-FID-01 to TC-FID-06, TC-SAV-02 to TC-SAV-07, TC-SEC-02 |
-| ADR-001, ADR-003 | TC-NFR-01, TC-SEC-05 |
-| ADR-002, ADR-013 | TC-EDN-01, TC-EDN-02, TC-EDT-02 |
-| ADR-004 | TC-TEAM-01 |
-| ADR-008, ADR-011 | TC-SAV-01, TC-SAV-04 |
-| ADR-012 | TC-EDT-01 |
-| ADR-014 | TC-VAL-02 |
-| ADR-016 | TC-PRO-01 |
-| ADR-018 | TC-EDN-05 |
-
 ### What the edition configures
 
-The edition is the source configuration `docs/js/source.js` and the data it points to (ADR-002). It sets the product name and storage key, the four collections (ADR-009), the IIIF manifest rule for GAMS objects, the element suggestions, the schema list with TEI All as fallback (ADR-014), the person index with its reference forms, the place references, the text view settings, the definition of open work from the HTR markers of szd-htr (FR-10, [data](data.md#model)), the editor record (ADR-018) and the path of the action registry. The action registry `docs/data/actions.json` holds the actions Person, Ort, Organisation, Datum, Streichung, Unsicher and Ergänzung (ADR-013), and their rules are in [annotation](annotation.md).
+The edition is the folder `docs/edition/` beside the documents in `docs/data/`, filled by the slots of the core's edition contract (`docs/core/edition.schema.json`). `docs/edition/edition.js` sets the name, product name and storage key, the footer links of the published site, the document index, the four collections (ADR-009), the split of title and shelf mark, the IIIF manifest rule for GAMS objects, the date of a document from its title, the element suggestions, the schema list with TEI All of the core as fallback (ADR-014), the person and organisation registers with their reference forms (ADR-007), the GND and GeoNames lookups, the text view settings, the definition of open work from the HTR markers of szd-htr (FR-10, [data](data.md#model)), the editor record (ADR-018) and the roles of the review (ADR-016). `docs/edition/lobid.js` holds the GND search through lobid-gnd and `docs/edition/gnd.js` the form of a GND identifier. The action registry `docs/edition/actions.json` holds the actions Person, Ort, Organisation, Datum, Streichung, Unsicher and Ergänzung in the registry form of the core (ADR-013), and their rules are in [annotation](annotation.md). The registers lie in `docs/edition/register/` and the logo of the footer in `docs/edition/`, each with its `NOTICE.md`.
+
+The copy of the core under `docs/core/` and `docs/index.html`, the start page of the core, are never changed here. A newer core replaces both through `node tools/take-over-core.mjs PATH/TO/teiCrafter` ([plan](plan.md#taking-over-a-newer-core)).
 
 ### Epics and user stories
 
@@ -337,7 +220,7 @@ Validation: assumption (proxy: operator), effect observed in the operator's test
 
 Derivation:
 - Requirement FR-06
-- Interaction pattern [design](design.md#interaction-patterns)
+- Interaction pattern [design](https://github.com/DigitalHumanitiesCraft/teiCrafter/blob/main/knowledge/design.md)
 - Term [GND](INDEX.md#gnd)
 
 ##### Interrupting work at any point
@@ -392,7 +275,7 @@ Effect. ADR-011 places the state in `revisionDesc`, and the editor offers accept
 
 Context. ADR-005 wrote GND URIs directly. The question who owns a person's identity was answered by research on 2026-10-30: Stefan Zweig Digital keeps its own person index (`o:szd.personen`, CC BY 4.0) with index identifiers, GND and Wikidata links, life dates and name variants, and its holdings point to it as `#SZDPER.n`. A check on 2026-10-31 corrected the full URI first recorded here: `persName/@ref` in the holdings carries only `#SZDPER.n` or a GND URI, and the GAMS RDF transform appends `@ref` to the index URI.
 
-Choice. Annotation points to the index entry. The GND is the fallback for persons outside the index, written as `http://d-nb.info/gnd/ID` like the holdings. The index is prebuilt into `docs/data/register/szd-persons.json` by `tools/build-person-index.mjs` and searched while typing, with forms of address ignored.
+Choice. Annotation points to the index entry. The GND is the fallback for persons outside the index, written as `http://d-nb.info/gnd/ID` like the holdings. The index is prebuilt into `docs/edition/register/szd-persons.json` by `tools/build-person-index.mjs` and searched while typing, with forms of address ignored.
 
 Rationale. The edition's own register carries persons without a GND record, corrects a wrong GND link in one place and is the form the Stefan Zweig Digital views resolve. A project register of our own would duplicate it. This supersedes ADR-005.
 
@@ -412,11 +295,11 @@ Effect. Each collection is one folder under `docs/data/` (`korrespondenzen`, `le
 
 Context. szd-htr produces machine TEI for the four collections. Correcting it in a second place raises the question which copy is authoritative and how much enters the editor at first. SZD-split, the data repository of Stefan Zweig Digital, already holds the catalogue description of the same objects.
 
-Choice. The import scope was taken by the session as a reversible default on 2026-10-30. A document imported from szd-htr is from then on corrected here, and szd-htr stays the producer of raw transcriptions without receiving corrections back. The first import is a working set of about ten documents per collection, chosen for the variety of their TEI profiles. Authority is divided by part, as the operator decided on 2026-10-30 and SZD-split records in `knowledge/governance.md` (commit `d2da6db4` on its branch `gams-www-split`). SZD-split is authoritative for the TEI header and the catalogue description, this repository for the transcription body. Both parts are merged into one document and validated together against the project ODD (One Document Does it all, the TEI customisation format), which lives in SZD-split. Its generated RELAX NG schema and action catalogue are pinned in this repository, with a drift check against `docs/data/actions.json`.
+Choice. The import scope was taken by the session as a reversible default on 2026-10-30. A document imported from szd-htr is from then on corrected here, and szd-htr stays the producer of raw transcriptions without receiving corrections back. The first import is a working set of about ten documents per collection, chosen for the variety of their TEI profiles. Authority is divided by part, as the operator decided on 2026-10-30 and SZD-split records in `knowledge/governance.md` (commit `d2da6db4` on its branch `gams-www-split`). SZD-split is authoritative for the TEI header and the catalogue description, this repository for the transcription body. Both parts are merged into one document and validated together against the project ODD (One Document Does it all, the TEI customisation format), which lives in SZD-split. Its generated RELAX NG schema and action catalogue are pinned in this repository, with a drift check against `docs/edition/actions.json`.
 
 Rationale. One authoritative place per part avoids duplicate versions that drift apart, and the catalogue stays with the archive staff who curate it. A working set is enough to settle the editorial rules on cases before the whole holdings are imported.
 
-Effect. The import and its provenance record are described in [data](data.md#sources). A rerun keeps files corrected here instead of overwriting them, and keeps the provenance row of a document whose source cannot be read this time. The imported file keeps the converter header. Header corrections belong in SZD-split. The [offline return](testing.md#offline-tei-return) builds a separate candidate with the catalogue header and checks it against TEI All. The ODD, the pinned schema and the drift check do not exist yet, so the editor checks against TEI All, the fallback of the schema list `source.schemas` (ADR-014). Delivery to GAMS stays open with the [editorial work](plan.md#editorial-work-of-the-szd-team).
+Effect. The import and its provenance record are described in [data](data.md#sources). A rerun keeps files corrected here instead of overwriting them, and keeps the provenance row of a document whose source cannot be read this time. The imported file keeps the converter header. Header corrections belong in SZD-split. The [offline return](testing.md#offline-tei-return) builds a separate candidate with the catalogue header and checks it against TEI All. The ODD, the pinned schema and the drift check do not exist yet, so the editor checks against TEI All, the fallback of the schema list in the slot `schemas` of `docs/edition/edition.js` (ADR-014). Delivery to GAMS stays open with the [editorial work](plan.md#editorial-work-of-the-szd-team).
 
 ### ADR-015 An agentic layer beside the editor
 
@@ -432,7 +315,7 @@ Effect. Agent results stay in working copies outside `docs/data/` until a person
 
 Context. The operator decided on 2026-11-06 to make the repository public and to publish the editor through GitHub Pages. Served from the repository root, Pages would also deliver the knowledge base, the frozen evidence, the tools and the tests.
 
-Choice. Operator, 2026-11-06. The application lives in `docs/`, namely `docs/index.html`, `docs/css/`, `docs/js/`, `docs/data/`, `docs/schemas/` and `docs/vendor/`, and GitHub Pages publishes that folder. `knowledge/`, `evidence/`, `tools/` and `test/` stay at the repository root.
+Choice. Operator, 2026-11-06. The application lives in `docs/`, and GitHub Pages publishes that folder. Since the takeover it holds `docs/index.html`, the copy of the core in `docs/core/`, the edition in `docs/edition/` and the documents in `docs/data/`. `knowledge/`, `evidence/`, `tools/` and `test/` stay at the repository root.
 
 Rationale. GitHub Pages publishes either the root or `docs/` of a branch, so the second choice keeps the published site to what a reader of the editor needs, and internal notes, review evidence and working material are never served as pages.
 
