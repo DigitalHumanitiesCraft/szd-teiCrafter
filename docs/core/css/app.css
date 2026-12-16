@@ -1,0 +1,807 @@
+@layer reset, base, tokens, layout, components, utilities;
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  body, h1, h2, h3, p, ul { margin: 0; }
+  /* The hidden attribute must win over any display a component sets. An
+     !important in the first layer beats every later layer. */
+  [hidden] { display: none !important; }
+}
+
+/* Neutral surfaces until a design document fixes colours and fonts; the
+   blue/orange pair carries the XML highlighting and the accent. */
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(oklch(98% 0 0), oklch(20% 0 0));
+    --surface: light-dark(oklch(100% 0 0), oklch(25% 0 0));
+    --text: light-dark(oklch(22% 0 0), oklch(92% 0 0));
+    --muted: light-dark(oklch(45% 0 0), oklch(72% 0 0));
+    --line: light-dark(oklch(86% 0 0), oklch(38% 0 0));
+    --blue: light-dark(oklch(47% 0.15 255), oklch(76% 0.12 245));
+    --orange: light-dark(oklch(55% 0.16 50), oklch(78% 0.14 60));
+    /* Violet marks what an outside producer proposed and nobody has decided yet. */
+    --violet: light-dark(oklch(48% 0.17 300), oklch(76% 0.12 300));
+    --accent: var(--blue);
+    --ok: light-dark(oklch(45% 0.12 150), oklch(75% 0.13 150));
+    --error: light-dark(oklch(50% 0.19 28), oklch(72% 0.16 28));
+    --hl-punct: color-mix(in oklch, var(--blue) 55%, var(--muted));
+    --hl-value: color-mix(in oklch, var(--orange) 70%, var(--text));
+    --hl-comment: var(--muted);
+    --font-ui: system-ui, sans-serif;
+    --font-code: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    /* The text view reads in a book face. */
+    --font-text: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 1rem;
+    --radius: 4px;
+  }
+}
+
+@layer base {
+  body {
+    font-family: var(--font-ui);
+    color: var(--text);
+    background: var(--bg);
+    block-size: 100dvb;
+    display: flex;
+    flex-direction: column;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2);
+    min-block-size: 2rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    cursor: pointer;
+    &:disabled { cursor: default; opacity: 0.55; }
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+@layer layout {
+  .app-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .workspace {
+    --facs-share: 50%;
+    position: relative;
+    flex: 1;
+    min-block-size: 0;
+    /* Panes scroll on their own; this keeps absolutely placed viewer helpers
+       from extending the page below the viewport. */
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 0.5rem minmax(0, var(--facs-share));
+    &[data-facs="hidden"] {
+      grid-template-columns: minmax(0, 1fr);
+      & .splitter, & .pane-image { display: none; }
+    }
+    &[data-dragging] { cursor: col-resize; user-select: none; }
+  }
+  .app-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    border-block-start: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.8rem;
+    & a { display: inline-flex; align-items: center; gap: var(--space-1); color: inherit; }
+    & .footer-brand img { inline-size: auto; block-size: 1.5rem; }
+    & .footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); inline-size: 100%; }
+    /* A link with an image, as the mark of whoever runs the site, stands first; the others after it at the end. */
+    & .footer-links > :not(.footer-brand):first-of-type, & .footer-brand + :not(.footer-brand) { margin-inline-start: auto; }
+    & .icon { inline-size: 1rem; block-size: 1rem; }
+  }
+  /* Without links of the edition, the editor shows no footer, except the note of the reading version. */
+  :root:not([data-reading]) .app-footer:not(:has(.footer-links:not([hidden]))) { display: none; }
+  .pane {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    min-inline-size: 0;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  /* Narrow screens stack text above image; the splitter has no role there. */
+  @media (width < 50rem) {
+    body { block-size: auto; }
+    .workspace, .workspace[data-facs="shown"] { grid-template-columns: minmax(0, 1fr); }
+    .splitter { display: none; }
+    .pane-text { border-block-end: 1px solid var(--line); }
+  }
+}
+
+@layer components {
+  .sprite { display: none; }
+  .icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+
+  /* The title is the way to another document, so it reads as a heading and
+     answers as a button. It keeps one line. */
+  .doc-id { flex: 1 1 20rem; min-inline-size: 0; font-size: 1.15rem; margin-inline-start: calc(-1 * var(--space-2)); }
+  .doc-switch {
+    max-inline-size: 100%;
+    min-block-size: 2.25rem;
+    border-color: transparent;
+    background: none;
+    font-weight: 700;
+    &:hover { background: color-mix(in oklch, var(--blue) 10%, transparent); }
+    & #doc-title { min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    & .icon { color: var(--muted); }
+  }
+  .doc-work { display: flex; align-items: center; gap: var(--space-2); }
+  /* File actions stay at the right edge, also when the header wraps. */
+  .header-tools { flex-wrap: nowrap; margin-inline-start: auto; }
+
+  /* The working state as a badge where it says more than the open spots beside
+     it and the button that accepts: accepted, or changed since. The other
+     states stay in the document for assistive technology. */
+  .doc-state:not([data-state="approved"], [data-state="changed"]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .doc-work:has(.doc-state[data-state="approved"], #accept:not([hidden])) > #work-button[data-state="ok"] { display: none; }
+  .doc-state {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4em;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+    &[data-state="approved"] { color: var(--ok); border-color: color-mix(in oklch, var(--ok) 50%, var(--line)); }
+    &[data-state="changed"] { color: var(--orange); border-color: color-mix(in oklch, var(--orange) 50%, var(--line)); }
+  }
+  .doc-state-detail { font-weight: 400; color: var(--muted); &:not(:empty)::before { content: ", "; } }
+  .page-label { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* The facsimile bar is one row. Another facsimile, rarely needed, is loaded
+     below the image, where its link names what it does. */
+  .facs-bar, .facs-bar > .toolbar { flex-wrap: nowrap; }
+  .facs-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--space-1) var(--space-3);
+    & .status { flex: 1 1 12rem; min-block-size: 0; }
+    & .link { font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+  }
+  .source-form { display: flex; flex: 1 1 100%; gap: var(--space-2); min-inline-size: 0; }
+
+  /* Action menu at the selection. */
+  .actions {
+    position: fixed;
+    z-index: 20;
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+    flex-wrap: wrap;
+    max-inline-size: min(30rem, calc(100vi - 1rem));
+    & button { border-color: transparent; background: none; font-size: 0.9rem; }
+    & button:hover { background: color-mix(in oklch, var(--blue) 12%, transparent); }
+    /* The action the selection calls for stands first and filled; the others follow more quietly. */
+    & button[data-suggested] { background: color-mix(in oklch, var(--blue) 16%, var(--surface)); border-color: color-mix(in oklch, var(--blue) 45%, var(--line)); font-weight: 600; }
+    &:has([data-suggested]) button:not([data-suggested]) { color: var(--muted); }
+  }
+  .actions:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .actions-note {
+    flex-basis: 100%;
+    margin: 0;
+    padding: 2px 6px;
+    font-size: 0.85rem;
+  }
+  .actions-quote {
+    flex-basis: 100%;
+    padding: 2px 6px;
+    font-family: var(--font-code);
+    font-size: 0.85rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  /* The unsaved mark is a dot on the save button; the visually hidden
+     #save-state names it for assistive technology, and the tooltip names it too. */
+  /* Saving is the step that hands work to Git, so it carries a visible label. */
+  .save-button { position: relative; font-weight: 600; }
+  #tei-save[data-unsaved] {
+    border-color: var(--orange);
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 3px;
+      inset-inline-end: 3px;
+      inline-size: 0.5rem;
+      block-size: 0.5rem;
+      border-radius: 50%;
+      background: var(--orange);
+    }
+  }
+  .result:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .check[data-state="stale"][data-was-checked] { border-style: dashed; }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .toolbar-gap { flex: 1; }
+  /* The check button gives way before the row wraps, whatever font the system
+     gives it: the row breaks on its smallest size, and the room left lets it
+     grow back to its full label, which ends in an ellipsis where the room is
+     short. The full words stay in the tooltip and for assistive technology.
+     Where the row cannot hold every control at its smallest size, it wraps. */
+  .pane-text > .toolbar > .check {
+    --check-min: 2.25rem;
+    flex: 1000 1 var(--check-min);
+    min-inline-size: var(--check-min);
+    max-inline-size: max-content;
+  }
+  .check > .icon { flex-shrink: 0; }
+  .check .label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* A label the button would cut shorter than three characters and the ellipsis gives way whole (fitCheckLabels in app.js). */
+  .check[data-short] .label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .icon-button {
+    position: relative;
+    justify-content: center;
+    inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    padding: 0;
+  }
+  /* The tooltip of js/tooltip.js: the action and its key, below it how things stand. */
+  .tooltip {
+    position: fixed;
+    inset: auto;
+    inline-size: max-content;
+    max-inline-size: min(22rem, calc(100vi - 1rem));
+    margin: 0;
+    padding: 0.35rem 0.55rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--text);
+    color: var(--bg);
+    font-size: 0.85rem;
+    line-height: 1.35;
+    text-align: start;
+    pointer-events: none;
+    & p { display: flex; align-items: baseline; gap: 0.6rem; font-weight: 600; }
+    & p.tooltip-state { display: block; font-weight: 400; opacity: 0.82; }
+    & kbd { margin-inline-start: auto; padding-inline: 0.3rem; border: 1px solid color-mix(in oklch, var(--bg) 45%, transparent); border-radius: 3px; font: inherit; font-weight: 400; font-size: 0.75rem; white-space: nowrap; }
+  }
+  .app-header button, .pane > .toolbar > button { min-block-size: 2.25rem; }
+  .doc-work .count { display: none; }
+
+  /* Check buttons carry their state in icon shape and label, colour adds to it. */
+  .check {
+    font-weight: 600;
+    &[data-state="ok"] { color: var(--ok); border-color: color-mix(in oklch, var(--ok) 45%, var(--line)); }
+    &[data-state="error"] { color: var(--error); border-color: color-mix(in oklch, var(--error) 55%, var(--line)); }
+    /* Not checked is no finding, so it does not take the colour of one. */
+    &[data-state="unchecked"] { color: var(--orange); border-color: color-mix(in oklch, var(--orange) 55%, var(--line)); }
+    &[data-state="stale"], &[data-state="busy"] { color: var(--text); font-weight: 400; }
+  }
+
+  .code {
+    position: relative;
+    flex: 1;
+    min-block-size: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+    &:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+    /* CodeMirror fills the code box; colours inside come from its theme in editor.js. */
+    & .cm-editor { block-size: 100%; outline: none; }
+  }
+  .toolbar-sep { inline-size: 1px; align-self: stretch; margin-inline: var(--space-1); background: var(--line); }
+  .zoom-label { min-inline-size: 4rem; justify-content: center; font-variant-numeric: tabular-nums; }
+  [aria-pressed="true"].icon-button { background: color-mix(in oklch, var(--blue) 18%, var(--surface)); border-color: var(--blue); }
+
+  dialog {
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    &::backdrop { background: rgb(0 0 0 / 0.4); }
+    & h2 { font-size: 1.05rem; }
+    & form { display: flex; flex-direction: column; gap: var(--space-2); min-block-size: 0; }
+    & .grow { flex: 1; }
+    & .dialog-actions { justify-content: flex-end; }
+  }
+  /* Text fields and selects; the dialogs set them on the page colour. */
+  :is(dialog, .iiif-field) :is(input, select) {
+    inline-size: 100%;
+    min-block-size: 2.25rem;
+    padding-inline: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+  .iiif-field { flex: 1 1 12rem; display: flex; }
+  .iiif-field input { background: var(--surface); }
+
+  .person-dialog {
+    inline-size: min(40rem, calc(100vi - 2rem));
+    max-block-size: calc(100dvb - 4rem);
+    & h2 { margin-block-end: var(--space-2); }
+    & .manual { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 600; }
+    & .manual input { font-weight: 400; font-family: var(--font-code); }
+    & .preview { font-family: var(--font-code); font-size: 0.85rem; color: var(--blue); overflow-wrap: anywhere; }
+    /* An empty status takes no room, so the results follow the search field. */
+    & .status:empty { min-block-size: 0; margin-block-start: calc(-1 * var(--space-2)); }
+  }
+  /* The annotation dialog: the marked text under the title, then one editor per attribute. */
+  .mark-dialog {
+    & h2 { margin-block-end: 0; }
+    & .mark-text { margin-block-end: var(--space-2); font-family: var(--font-text); overflow-wrap: anywhere; }
+    & .mark-fields { display: flex; flex-direction: column; gap: var(--space-3); }
+    & .field-box { display: flex; flex-direction: column; gap: var(--space-1); }
+    & .field { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 600; }
+    & .field code, & .manual code { font-weight: 400; color: var(--muted); }
+    & .field :is(input, select) { font-weight: 400; }
+    & .field-hint { font-size: 0.85rem; color: var(--muted); }
+    & .field-message { font-size: 0.85rem; color: var(--error); }
+    & :is(.field-hint, .field-message):empty { display: none; }
+  }
+  .ask-dialog {
+    inline-size: min(32rem, calc(100vi - 2rem));
+    & p { max-inline-size: 70ch; }
+  }
+  .diff-dialog {
+    inline-size: min(64rem, calc(100vi - 2rem));
+    max-block-size: calc(100dvb - 4rem);
+    & form { max-block-size: calc(100dvb - 6rem); }
+  }
+  .diff-summary { color: var(--muted); }
+  .docs-dialog {
+    inline-size: min(48rem, calc(100vi - 2rem));
+    block-size: min(44rem, calc(100dvb - 4rem));
+    & form { block-size: 100%; }
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .chip {
+    min-block-size: 1.9rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    &[aria-pressed="true"] { background: color-mix(in oklch, var(--blue) 18%, var(--surface)); border-color: var(--blue); font-weight: 600; }
+  }
+  .docs-list {
+    flex: 1;
+    min-block-size: 0;
+    overflow: auto;
+    & section + section { margin-block-start: var(--space-3); }
+    & .results { max-block-size: none; overflow: visible; }
+    & .results-heading { display: flex; justify-content: space-between; gap: var(--space-2); position: sticky; inset-block-start: 0; background: var(--surface); padding-block: var(--space-1); }
+  }
+  .docs-progress { font-weight: 400; }
+  .docs-head { display: flex; align-items: center; gap: var(--space-2); & h2 { flex: 1; } & button { min-block-size: 2.25rem; } }
+  #docs-close { border-color: transparent; background: none; }
+  .docs-filter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+    & select { inline-size: auto; min-block-size: 1.9rem; border-radius: 999px; font-size: 0.9rem; background: var(--surface); }
+  }
+  /* Title and metadata on the left, the working state on the right. Space parts
+     the entries, and only the open document is set bold. */
+  .docs-list .results li + li { border: 0; }
+  .result.doc-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    padding: 0.55rem 0.65rem;
+    border-radius: var(--radius);
+    & strong { grid-column: 1; font-weight: 400; }
+    & span { grid-column: 1; }
+    &:hover { background: color-mix(in oklch, var(--blue) 8%, transparent); }
+    &[aria-current="true"] { background: color-mix(in oklch, var(--blue) 10%, transparent); & strong { font-weight: 700; } }
+  }
+  .diff-body {
+    min-block-size: 0;
+    overflow: auto;
+    font-family: var(--font-code);
+    font-size: 0.85rem;
+    & section + section { margin-block-start: var(--space-3); }
+    & .link { font-family: var(--font-ui); margin-block-end: var(--space-1); }
+  }
+  /* Old number, new number, sign, text; the sign carries the kind, colour adds to it. */
+  .diff-row {
+    display: grid;
+    grid-template-columns: 3.5ch 3.5ch 2ch minmax(0, 1fr);
+    gap: 0 var(--space-2);
+    padding-inline: var(--space-1);
+    & .diff-no { color: var(--muted); text-align: end; font-variant-numeric: tabular-nums; }
+    & .diff-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    &[data-kind="del"] { background: color-mix(in oklch, var(--error) 14%, transparent); }
+    &[data-kind="add"] { background: color-mix(in oklch, var(--ok) 16%, transparent); }
+    &[data-kind="del"] .diff-sign { color: var(--error); font-weight: 600; }
+    &[data-kind="add"] .diff-sign { color: var(--ok); font-weight: 600; }
+  }
+  .results-heading { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  .results {
+    list-style: none;
+    padding: 0;
+    max-block-size: 12rem;
+    overflow: auto;
+    & li + li { border-block-start: 1px solid var(--line); }
+  }
+  .result {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    inline-size: 100%;
+    gap: 0.1rem;
+    border: 0;
+    border-radius: 0;
+    text-align: start;
+    background: none;
+    & span { color: var(--muted); font-size: 0.85rem; }
+    &[aria-pressed="true"] { background: color-mix(in oklch, var(--blue) 15%, transparent); }
+  }
+  button.primary { background: var(--blue); color: var(--bg); border-color: var(--blue); font-weight: 600; }
+
+  /* Without a message the room belongs to the text and the facsimile. */
+  .pane > .status:empty { min-block-size: 0; margin-block-start: calc(-1 * var(--space-2)); }
+  .status {
+    font-size: 0.9rem;
+    min-block-size: 1.4em;
+    max-block-size: 9rem;
+    overflow: auto;
+    &[data-state="ok"] { color: var(--ok); }
+    &[data-state="error"] { color: var(--error); }
+    & ul { padding-inline-start: 1.2rem; }
+    & li + li { margin-block-start: 0.15rem; }
+  }
+  .link {
+    display: inline;
+    min-block-size: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .viewer {
+    flex: 1;
+    min-block-size: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: light-dark(oklch(93% 0 0), oklch(15% 0 0));
+  }
+
+  .splitter {
+    cursor: col-resize;
+    touch-action: none;
+    background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat;
+    &:hover, &:focus-visible, .workspace[data-dragging] & {
+      background-image: linear-gradient(var(--accent), var(--accent));
+      background-size: 3px 100%;
+    }
+    &:focus-visible { outline-offset: -2px; }
+  }
+
+  /* Always-visible handle at the right edge while the facsimile is hidden. */
+  .facs-show {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0;
+    translate: 0 -50%;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+    border-inline-end: 0;
+  }
+
+  /* Two or more choices in one control, the pressed one filled. */
+  .segmented {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    & button { border: 0; border-radius: 0; min-block-size: calc(2.25rem - 2px); padding-inline: 0.5rem; background: var(--surface); }
+    & button + button { border-inline-start: 1px solid var(--line); }
+    & button[aria-pressed="true"] { background: color-mix(in oklch, var(--blue) 18%, var(--surface)); color: var(--text); font-weight: 600; }
+    & button[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+  }
+  .segmented-icons button { gap: 0.3rem; }
+
+  .actions-items { display: flex; flex-wrap: wrap; gap: 2px; }
+
+  /* The card of a marked passage in the text view. */
+  .mark-card {
+    position: fixed;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-inline-size: 14rem;
+    max-inline-size: min(24rem, calc(100vi - 1rem));
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+    & .toolbar { margin-block-start: var(--space-1); }
+  }
+  .mark-card-title { font-weight: 600; }
+  .mark-card-detail { font-size: 0.9rem; display: flex; flex-direction: column; }
+  .mark-card-line[data-unlinked] { color: var(--muted); font-style: italic; }
+  .mark-card-label { color: var(--muted); }
+  /* The way to the enclosing mark reads as a link, apart from the actions on this one. */
+  .link-button { align-self: flex-start; border: 0; padding: 0; min-block-size: 0; background: none; color: var(--blue); text-decoration: underline; font-size: 0.85rem; }
+  .mark-card-note { font-size: 0.8rem; color: var(--muted); }
+  .proposal-card { border-color: var(--violet); }
+  .proposal-card-label { font-size: 0.75rem; color: var(--violet); font-weight: 600; }
+  .proposal-card-basis { font-size: 0.8rem; margin: 0; padding-inline-start: 1.1rem; }
+
+  .dialog-hint { font-size: 0.85rem; color: var(--muted); }
+  .check-row { display: flex; align-items: center; gap: var(--space-2); & input { inline-size: auto; min-block-size: 0; } }
+  .date-forms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    border: 0;
+    margin: 0;
+    padding: 0;
+    & legend { font-weight: 600; padding: 0; margin-block-end: var(--space-1); }
+    & label { display: flex; align-items: center; gap: var(--space-1); }
+    & input { inline-size: auto; min-block-size: 0; }
+  }
+  .date-fields {
+    display: flex;
+    gap: var(--space-2);
+    & label { flex: 1; display: flex; flex-direction: column; gap: var(--space-1); font-weight: 600; }
+    & code { font-weight: 400; color: var(--muted); }
+    & input { font-family: var(--font-code); font-weight: 400; }
+  }
+
+  /* The action registry as a list of rows. */
+  .actions-dialog {
+    inline-size: min(52rem, calc(100vi - 2rem));
+    max-block-size: calc(100dvb - 4rem);
+    & form { max-block-size: calc(100dvb - 6rem); }
+  }
+  .action-list { list-style: none; padding: 0; overflow: auto; min-block-size: 0; & li + li { border-block-start: 1px solid var(--line); } }
+  .action-row {
+    display: grid;
+    grid-template-columns: 1.25rem 1.25rem minmax(7rem, 12rem) 3rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    padding-block: var(--space-2);
+    & input[type="checkbox"] { inline-size: 1.1rem; block-size: 1.1rem; min-block-size: 0; }
+    & .action-key { text-align: center; font-family: var(--font-code); }
+    & input[aria-invalid="true"] { border-color: var(--error); }
+  }
+  .action-head { padding-block: 0; font-size: 0.85rem; color: var(--muted); }
+  .action-facts { font-size: 0.85rem; color: var(--muted); & code { color: var(--blue); } }
+  .action-refused { grid-column: 3 / -1; font-size: 0.85rem; color: var(--error); }
+  .save-reason { flex: 1; font-size: 0.85rem; color: var(--muted); &[data-state="error"] { color: var(--error); } }
+
+  /* The documents dialog: the state of an entry as icon and words. */
+  /* The entry's generic span rule would put the icon into the first column. */
+  .result.doc-item > .doc-state-icon {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+    & span { color: inherit; font-size: inherit; }
+    & .icon { inline-size: 1.1rem; block-size: 1.1rem; }
+    &[data-state="approved"] { color: var(--ok); }
+    &[data-state="ready"] { color: var(--blue); }
+    &[data-state="open"], &[data-state="unchecked"] { color: var(--orange); }
+  }
+  .page-short { display: none; }
+  /* A narrow pane keeps one toolbar row: the layout control falls back to its
+     icons, the page label to its short form, and the full words stay
+     readable to assistive technology. These queries follow the rules they
+     override, because source order decides within a layer. */
+  @container (width < 38rem) {
+    .page-short { display: inline; }
+    .page-long, .segmented-icons .label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  /* The reset button for the code size is the first to give way; the size
+     buttons and the wheel remain. Then the layout control keeps its icons. */
+  @container (width < 48rem) {
+    .zoom-label { display: none; }
+  }
+  @container (width < 46rem) {
+    .segmented-icons .label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  /* An icon alone does not say that it shows the changes, so the word stays as long as it fits. */
+  @container (width < 36rem) {
+    #diff-button { inline-size: 2.25rem; padding: 0; justify-content: center; }
+    #diff-button > span { display: none; }
+  }
+  @container (width < 30rem) {
+    /* The wheel zooms text and image here. */
+    #zoom-out, #zoom-in, #img-out, #img-in { display: none; }
+    .segmented button { padding-inline: 0.4rem; }
+    .toolbar-sep { display: none; }
+    .toolbar { gap: var(--space-1); }
+    .icon-button, #diff-button { inline-size: 2rem; }
+    /* The check button may shrink to the size of the icon buttons here. */
+    .pane-text > .toolbar > .check { --check-min: 2rem; padding-inline: var(--space-1); }
+  }
+
+  /* Stacked panes have no fixed height to fill, so each gets its own; this sits
+     in the components layer because the zero minimum above would win otherwise. */
+  @media (width < 50rem) {
+    .code { flex: none; block-size: 60dvb; }
+    .viewer { flex: none; block-size: 70dvb; }
+    /* The header takes two rows: the title, and below it the work and the tools. */
+    .app-header { column-gap: var(--space-2); }
+    .doc-id { flex-basis: 100%; }
+    .doc-work .check > .label, .word-button > span {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .doc-work .count { display: inline; }
+    /* Stacked panes need no hiding. */
+    #facs-hide { display: none; }
+    /* The list takes the whole screen, and its filters one row that scrolls. */
+    .docs-dialog { inline-size: 100vi; block-size: 100dvb; max-inline-size: none; max-block-size: none; border: 0; border-radius: 0; }
+    #tei-open > span { display: none; }
+    .docs-filter { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; flex: none; padding-block: 2px; & label { flex: none; } }
+    .result.doc-item { padding-block: 0.75rem; & strong { grid-column: 1 / -1; } }
+    .result.doc-item > .doc-state-icon { grid-row: 2; }
+    .docs-progress { display: none; }
+    .chips { flex-wrap: nowrap; flex: none; }
+    .chip { flex: none; }
+    .action-row { grid-template-columns: 1.25rem 1.25rem minmax(0, 1fr) 3rem; }
+    .action-facts { grid-column: 3 / -1; }
+    .action-head > :last-child { display: none; }
+  }
+
+  /* Without a document only opening one is offered; everything that acts on a
+     document stays out of reach until one is open. */
+  .start-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    text-align: center;
+  }
+  .start-panel[hidden] { display: none; }
+  .start-panel h2 { font-size: 1.25rem; }
+  .start-panel p { max-inline-size: 40rem; }
+  .start-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+  .start-hint { color: var(--muted); font-size: 0.875rem; }
+  body[data-empty] :is(#workspace, .doc-work, #tei-save, #proposals-button, #proposals-log, #reading-switch) { display: none; }
+  /* An edition that fails its check: the problems instead of the editor (js/boot.js). */
+  .edition-problems {
+    max-inline-size: 48rem;
+    margin-inline: auto;
+    padding: var(--space-3);
+    display: grid;
+    gap: var(--space-2);
+  }
+  .edition-problems h1 { font-size: 1.25rem; }
+  .edition-problems ul { padding-inline-start: var(--space-3); display: grid; gap: var(--space-2); }
+  .edition-problems code { font-family: var(--font-code); color: var(--error); }
+  /* The code is set once, at the first save, so its button stays quiet. */
+  .quiet-button { border-color: transparent; background: none; color: var(--muted); &:hover { color: var(--text); background: color-mix(in oklch, var(--blue) 10%, transparent); } }
+  #editor-dialog { inline-size: min(36rem, calc(100vi - 2rem)); & .status:empty { min-block-size: 0; } }
+  #editor-dialog input { display: block; inline-size: 100%; margin-block: var(--space-1) var(--space-2); }
+  .reading-note { color: var(--muted); }
+
+  /* The reading version on a small touch screen (app.js): the title, one
+     switch between text and facsimile at the full height below it, and
+     nothing that edits. The rules follow the narrow-screen rules they override. */
+  :root:not([data-reading]) :is(.reading-only, .reading-switch, .reading-note) { display: none; }
+  :root[data-reading] {
+    & body { block-size: 100dvb; }
+    /* Another facsimile by address is work at a computer; without one the address field stays open here too. */
+    & #source-toggle[aria-expanded="false"] { display: none; }
+    & :is(.edit-only, .header-tools, #work-button, #accept, .pane-text > .toolbar, #xml-status, .splitter, #facs-hide, #facs-show, #img-out, #img-in, #tei-open, .mark-card .toolbar, #mark-card-note) { display: none; }
+    & .app-header { flex-wrap: wrap; padding-block: var(--space-1) var(--space-2); }
+    & .doc-id { flex-basis: 100%; margin-inline-start: 0; font-size: 1.05rem; }
+    & .doc-switch {
+      inline-size: 100%;
+      min-block-size: 2.75rem;
+      padding-inline: 0;
+      text-align: start;
+      & #doc-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+    }
+    & .reading-switch { flex: 1 1 100%; & button { flex: 1; justify-content: center; min-block-size: 2.75rem; } }
+    & .workspace {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      & > .pane { grid-area: 1 / 1; padding: var(--space-2); }
+      /* The pane not shown keeps its place and its scroll position. */
+      &[data-show="facs"] .pane-text, &:not([data-show="facs"]) .pane-image { visibility: hidden; }
+      &:not([data-view="text"]) #editor { display: none; }
+      &[data-view="text"] .reading-note { display: none; }
+    }
+    & .pane-text { border: 0; }
+    & .code { flex: 1; block-size: auto; border: 0; &:focus-within { outline: 0; } }
+    & .viewer { flex: 1; block-size: auto; }
+    & :is(.icon-button, .facs-bar button) { inline-size: 2.75rem; min-block-size: 2.75rem; }
+    & .chip, & .docs-filter select, & #docs-close { min-block-size: 2.75rem; }
+    & .app-footer { padding-block: var(--space-2); & a { padding-block: var(--space-2); } }
+  }
+}
+
+@layer utilities {
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

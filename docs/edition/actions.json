@@ -1,0 +1,242 @@
+{
+  "$comment": "Annotation actions of teiCrafter SZD, read by js/actions.js. Patterns are regular expressions written as strings; the first group of a marker is the content kept on wrapping. Edited in the editor under Aktionen or by hand.",
+  "actions": [
+    {
+      "id": "person",
+      "label": "Person",
+      "key": "p",
+      "icon": "person",
+      "element": "persName",
+      "attributes": [
+        {
+          "name": "ref",
+          "label": "Person",
+          "registers": [
+            "persons"
+          ],
+          "authorities": {
+            "gnd": "Person"
+          },
+          "required": true,
+          "ask": true
+        }
+      ],
+      "views": [
+        "xml",
+        "text"
+      ],
+      "suggest": "^\\p{Lu}",
+      "resolves": null,
+      "enabled": true
+    },
+    {
+      "id": "place",
+      "label": "Ort",
+      "key": "o",
+      "icon": "place",
+      "element": "placeName",
+      "attributes": [
+        {
+          "name": "ref",
+          "label": "Ort",
+          "authorities": {
+            "gnd": "PlaceOrGeographicName",
+            "geonames": ""
+          },
+          "required": true,
+          "ask": true
+        }
+      ],
+      "views": [
+        "xml",
+        "text"
+      ],
+      "suggest": null,
+      "resolves": null,
+      "enabled": true
+    },
+    {
+      "id": "organisation",
+      "label": "Organisation",
+      "key": "g",
+      "icon": "org",
+      "element": "orgName",
+      "attributes": [
+        {
+          "name": "ref",
+          "label": "Organisation",
+          "registers": [
+            "organisations"
+          ],
+          "authorities": {
+            "gnd": "CorporateBody"
+          },
+          "required": true,
+          "ask": true
+        }
+      ],
+      "views": [
+        "xml",
+        "text"
+      ],
+      "suggest": null,
+      "resolves": null,
+      "enabled": true
+    },
+    {
+      "id": "date",
+      "label": "Datum",
+      "key": "d",
+      "icon": "date",
+      "element": "date",
+      "attributes": [
+        {
+          "name": "when",
+          "label": "Datum",
+          "kind": "date",
+          "ask": true
+        },
+        {
+          "name": "from",
+          "label": "von",
+          "kind": "date"
+        },
+        {
+          "name": "to",
+          "label": "bis",
+          "kind": "date"
+        },
+        {
+          "name": "notBefore",
+          "label": "frühestens",
+          "kind": "date"
+        },
+        {
+          "name": "notAfter",
+          "label": "spätestens",
+          "kind": "date"
+        },
+        {
+          "name": "cert",
+          "label": "Sicherheit"
+        }
+      ],
+      "requireOne": [
+        [
+          "when",
+          "from",
+          "to",
+          "notBefore",
+          "notAfter"
+        ]
+      ],
+      "views": [
+        "xml",
+        "text"
+      ],
+      "suggest": null,
+      "resolves": null,
+      "enabled": true
+    },
+    {
+      "id": "del",
+      "label": "Streichung",
+      "key": "s",
+      "icon": "del",
+      "element": "del",
+      "attributes": [
+        {
+          "name": "rend",
+          "label": "Art",
+          "values": [
+            "strikethrough",
+            "overwritten",
+            "erased"
+          ]
+        },
+        {
+          "name": "hand",
+          "label": "Hand"
+        }
+      ],
+      "views": [
+        "xml",
+        "text"
+      ],
+      "suggest": null,
+      "resolves": {
+        "kind": "del",
+        "label": "Streichung",
+        "marker": "~~([^~\\n<>]+?)~~"
+      },
+      "enabled": true
+    },
+    {
+      "id": "unclear",
+      "label": "Unsicher",
+      "key": "u",
+      "icon": "unclear",
+      "element": "unclear",
+      "attributes": [
+        {
+          "name": "reason",
+          "label": "Grund",
+          "values": [
+            "illegible",
+            "faded",
+            "damage"
+          ]
+        },
+        {
+          "name": "cert",
+          "label": "Sicherheit"
+        }
+      ],
+      "views": [
+        "xml",
+        "text"
+      ],
+      "suggest": null,
+      "resolves": {
+        "kind": "unclear",
+        "label": "Unsicher",
+        "marker": "([^\\s<>[\\]{}]+)\\[\\?\\]"
+      },
+      "enabled": true
+    },
+    {
+      "id": "add",
+      "label": "Ergänzung",
+      "key": "e",
+      "icon": "add",
+      "element": "add",
+      "attributes": [
+        {
+          "name": "place",
+          "label": "Stelle",
+          "values": [
+            "above",
+            "below",
+            "margin",
+            "inline"
+          ]
+        },
+        {
+          "name": "hand",
+          "label": "Hand"
+        }
+      ],
+      "views": [
+        "xml",
+        "text"
+      ],
+      "suggest": null,
+      "resolves": {
+        "kind": "add",
+        "label": "Ergänzung",
+        "marker": "\\{([^{}\\n<>]+)\\}"
+      },
+      "enabled": true
+    }
+  ]
+}

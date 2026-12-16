@@ -1,15 +1,16 @@
 {
-  "name": "szd-teicrafter-tests",
+  "name": "szd-teicrafter-checks",
   "private": true,
-  "description": "Unit and browser checks only; the app itself needs no Node toolchain. See knowledge/testing.md.",
+  "description": "Checks of the Stefan Zweig Digital edition on the teiCrafter core; the editor itself under docs/ needs no Node toolchain. See knowledge/testing.md.",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "unit": "node --test \"unit/*.test.mjs\"",
-    "check": "node --test \"unit/*.test.mjs\" && node browser-check.mjs",
-    "size": "node size-check.mjs"
+    "browser": "node --test --test-concurrency=1 \"browser/*.test.mjs\"",
+    "return": "cd .. && python -m unittest discover -s test -p test_return_candidate.py",
+    "check": "npm run unit && npm run browser && npm run return"
   },
   "devDependencies": {
-    "playwright": "^1.56.0"
+    "playwright": "1.64.1"
   }
 }

@@ -3,7 +3,8 @@
 //
 //   node tools/check-annotated-copy.mjs <annotated file> [more files]
 //
-// Needs the editor served on BASE_URL (default http://127.0.0.1:8000/).
+// Needs the editor served with the SZD edition on BASE_URL (default
+// http://127.0.0.1:8000/), as python -m http.server 8000 --bind 127.0.0.1 --directory docs does.
 // Prints one JSON object per file:
 //   preserved   removing persName/placeName/orgName/date tags gives the original
 //   header      everything before <text is unchanged
@@ -11,18 +12,16 @@
 //   marks       count per element, and how many of them lack @ref or a date value
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { basename, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { basename } from "node:path";
 
-const REPO = new URL("../", import.meta.url);
-const { chromium } = await import(pathToFileURL(join(REPO.pathname.replace(/^\/(\w:)/, "$1"), "test/node_modules/playwright/index.mjs")).href);
+const { chromium } = await import(new URL("../test/node_modules/playwright/index.mjs", import.meta.url).href);
 const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:8000/";
 // The editor starts empty; the checks open the example letter through ?doc=.
 const START_URL = new URL("?doc=data/o_szd.1222.tei.xml", BASE_URL).href;
 const MARKUP = /<\/?(?:persName|placeName|orgName|date)\b[^>]*>/g;
 
 function originalOf(/** @type {string} */ name) {
-  const data = new URL("docs/data/", REPO);
+  const data = new URL("../docs/data/", import.meta.url);
   for (const dir of ["", ...readdirSync(data, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name + "/")]) {
     const file = new URL(dir + name, data);
     if (existsSync(file)) return readFileSync(file, "utf8");
@@ -65,10 +64,16 @@ for (const path of process.argv.slice(2)) {
   const page = await ctx.newPage();
   try {
     await page.goto(START_URL);
-    await page.waitForFunction(() => document.getElementById("doc-meta").textContent.length > 0 && document.getElementById("wf-label").textContent !== "", null, { timeout: 60000 });
+    // The labels hold a text before and while a check runs, so the state of the check button decides when a result is there.
+    await page.waitForFunction(
+      (name) => document.getElementById("doc-meta")?.textContent.startsWith(name) && !["", "busy", undefined].includes(document.getElementById("check-button")?.dataset.state),
+      "o_szd.1222.tei.xml",
+      { timeout: 60000 },
+    );
     row.wellFormed = await page.textContent("#wf-label");
-    await page.click("#valid-button");
-    await page.waitForFunction(() => document.getElementById("valid-label").textContent !== "Prüfe …", null, { timeout: 120000 });
+    await page.click("#check-button");
+    // Validation runs only on a well-formed text; until it answers, the button shows it as busy, before it as stale.
+    await page.waitForFunction(() => !["busy", "stale", undefined].includes(document.getElementById("check-button")?.dataset.state), null, { timeout: 120000 });
     row.valid = await page.textContent("#valid-label");
     row.state = `${await page.textContent("#doc-state-label")} | ${(await page.textContent("#doc-state-detail")).trim()}`;
   } catch (err) {

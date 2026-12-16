@@ -1,0 +1,71 @@
+// Schema validation off the main thread: this module worker owns the
+// libxml2-wasm runtime and the compiled schemas, so compiling a large schema
+// such as TEI All never freezes the editor. It is reached through
+// js/lib/worker-client.js, which sends one request at a time and ends this
+// worker when a request exceeds its time limit. Requests:
+//   { id, kind: "prepare", schemaUrl }        compile ahead of the first use, answered with { id, value: true }
+//   { id, kind: "validate", xml, schemaUrl }  answered with { id, value: problems } or { id, error }
+
+/** @typedef {{ message: string, line: number, column: number }} Diagnostic */
+
+/** @type {Promise<any> | null} */
+let runtime = null;
+/** @type {Map<string, Promise<any>>} compiled validators per schema URL */
+const compiled = new Map();
+
+const loadRuntime = () => (runtime ??= import("../vendor/libxml2-wasm/lib/index.mjs"));
+
+/** @param {string} schemaUrl */
+function validatorFor(schemaUrl) {
+  let ready = compiled.get(schemaUrl);
+  if (ready) return ready;
+  ready = (async () => {
+    const [lib, text] = await Promise.all([
+      loadRuntime(),
+      fetch(schemaUrl, { cache: "no-cache" }).then((r) => {
+        if (!r.ok) throw new Error(`Schema nicht geladen (Status ${r.status}).`);
+        return r.text();
+      }),
+    ]);
+    return lib.RelaxNGValidator.fromDoc(lib.XmlDocument.fromString(text));
+  })();
+  // A failed compile is tried again on the next request.
+  ready.catch(() => compiled.delete(schemaUrl));
+  compiled.set(schemaUrl, ready);
+  return ready;
+}
+
+/**
+ * @param {string} xml a well-formed document @param {string} schemaUrl
+ * @returns {Promise<Diagnostic[]>} empty when valid
+ */
+async function validate(xml, schemaUrl) {
+  const validator = await validatorFor(schemaUrl);
+  const { XmlDocument } = await loadRuntime();
+  // The text is a string, so the encoding its declaration names says nothing about it, as in the check worker.
+  const doc = XmlDocument.fromString(xml, { encoding: "utf-8" });
+  try {
+    validator.validate(doc);
+    return [];
+  } catch (error) {
+    const details = Array.isArray(/** @type {any} */ (error)?.details) ? /** @type {any} */ (error).details : [];
+    if (!details.length) return [{ message: String(error), line: 0, column: 0 }];
+    return details.map((/** @type {any} */ d) => ({ message: String(d.message ?? "").trim(), line: Number(d.line ?? 0), column: Number(d.col ?? 0) }));
+  } finally {
+    doc.dispose();
+  }
+}
+
+self.addEventListener("message", async (/** @type {MessageEvent} */ event) => {
+  const request = event.data;
+  try {
+    if (request.kind === "prepare") {
+      await validatorFor(request.schemaUrl);
+      self.postMessage({ id: request.id, value: true });
+    } else if (request.kind === "validate") {
+      self.postMessage({ id: request.id, value: await validate(request.xml, request.schemaUrl) });
+    } else throw new Error(`Unbekannte Anfrage ${request.kind}`);
+  } catch (error) {
+    self.postMessage({ id: request.id, error: error instanceof Error ? error.message : String(error) });
+  }
+});

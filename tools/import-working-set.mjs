@@ -16,15 +16,16 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { source } from "../docs/js/source.js";
+import source from "../docs/edition/edition.js";
 
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..");
 const SOURCE = resolve(process.argv[2] ?? join(REPO, "..", "szd-htr"));
-const LIST = join(REPO, "tools", "working-set.json");
-// Target paths are relative to the application root docs/.
+const LIST = join(HERE, "working-set.json");
+// Target paths are relative to the edition folder, as the page sees them.
 const APP = join(REPO, "docs");
 const RECORD = join(APP, "data", "IMPORT.md");
-// The collections are the folders js/source.js names.
+// The collections are the folders the edition names.
 const COLLECTIONS = new Set(source.collections.map((c) => c.key));
 const OBJECT_ID = /^o_szd\.\d+$/;
 

@@ -35,7 +35,7 @@ from lxml import etree
 TEI_NS = "http://www.tei-c.org/ns/1.0"
 TEI = f"{{{TEI_NS}}}"
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
-SCHEMA = Path(__file__).resolve().parents[1] / "docs/schemas/tei-p5-4.11.0/tei_all.rng"
+SCHEMA = Path(__file__).resolve().parents[1] / "docs/core/schemas/tei-p5-4.11.0/tei_all.rng"
 Element = etree._Element
 
 

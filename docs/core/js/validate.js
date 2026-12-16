@@ -1,0 +1,57 @@
+// Schema validation for the editor. The work runs in a module worker
+// (js/validate-worker.js), so compiling a large schema, which takes seconds for
+// TEI All, never blocks typing or the interface. `prepare` compiles the schema
+// ahead of the first validation, and the worker keeps it for the session.
+// Which schema is used is decided by `chooseSchema` from the schemas
+// of the edition: the strictest one that loads, with TEI All as the fallback.
+
+import { createWorkerClient } from "./lib/worker-client.js";
+
+/** @typedef {{ message: string, line: number, column: number }} Diagnostic */
+/** @typedef {{ url: string, label: string, fallback?: boolean }} SchemaEntry an entry of the slot schemas of the edition */
+
+/**
+ * The first schema of the list, ordered strictest first, whose file loads,
+ * with its RELAX NG text for the check of the action registry.
+ * @param {SchemaEntry[]} schemas
+ * @returns {Promise<SchemaEntry & { text: string, skipped: string[] }>}
+ */
+export async function chooseSchema(schemas) {
+  const skipped = [];
+  for (const entry of schemas) {
+    try {
+      // Absolute, since the worker would resolve a relative URL against js/.
+      const url = new URL(entry.url, document.baseURI).href;
+      // Revalidated, so that an updated schema is read at once; an unchanged one answers 304.
+      const r = await fetch(url, { cache: "no-cache" });
+      if (r.ok) return { ...entry, url, text: await r.text(), skipped };
+      skipped.push(`${entry.label} (Status ${r.status})`);
+    } catch {
+      skipped.push(`${entry.label} (nicht erreichbar)`);
+    }
+  }
+  throw new Error(`Kein Schema geladen: ${skipped.join(", ")}.`);
+}
+
+/**
+ * The validator behind its worker. Every request ends within `limit`
+ * milliseconds: with the findings, or as not checked with the cause, after
+ * which the worker is replaced and compiles the schema again.
+ * @param {number} limit
+ */
+export function createValidator(limit) {
+  const client = createWorkerClient(() => new Worker(new URL("./validate-worker.js", import.meta.url), { type: "module" }));
+  return {
+    /** Compiles the schema in the background, so the first validation does not wait for it. @param {string} schemaUrl */
+    prepare(schemaUrl) {
+      return client.request({ kind: "prepare", schemaUrl }, { limit });
+    },
+    /**
+     * @param {string} xml a well-formed document @param {string} schemaUrl
+     * @returns {Promise<import("./lib/worker-client.js").Answer>} the value is a list of Diagnostic, empty when valid
+     */
+    validate(xml, schemaUrl) {
+      return client.request({ kind: "validate", xml, schemaUrl }, { limit });
+    },
+  };
+}
