@@ -128,9 +128,9 @@ export default {
       /** @param {string} id e.g. SZDPER.2188 */
       ref: (id) => `#${id}`,
       /** The register id of a reference, or "". The full URI that earlier versions of the editor wrote is still read. @param {string} ref */
-      idOf: (ref) => /^(?:https:\/\/gams\.uni-graz\.at\/o:szd\.personen)?#(SZDPER\.\d+)$/.exec(ref.trim())?.[1] ?? "",
+      idOf: (ref) => /^(?:https:\/\/gams\.uni-graz\.at\/o:szd\.personen)?#(SZDPER\.\d+[a-z]?)$/.exec(ref.trim())?.[1] ?? "",
       /** @param {string} value */
-      isId: (value) => /^SZDPER\.\d+$/.test(value.trim()),
+      isId: (value) => /^SZDPER\.\d+[a-z]?$/.test(value.trim()),
       /** @param {{ id: string }} entry */
       choiceOf: (entry) => entry.id,
       metaOf: registerMeta,

@@ -86,9 +86,14 @@ test("the registers hold well-formed, unique identifiers, and every index refere
     }
   }
   const known = new Set(persons.persons.map((/** @type {{ id: string }} */ p) => p.id));
+  const person = edition.registers.persons;
+  for (const p of persons.persons) {
+    assert.ok(person.isId(p.id), p.id);
+    assert.equal(person.idOf(person.ref(p.id)), p.id);
+  }
   const unresolved = [];
   for (const path of filesOf(join(DOCS, "data")).filter((f) => f.endsWith(".xml"))) {
-    for (const [, id] of read(`docs/${path}`).matchAll(/\bref="#(SZDPER\.\d+)"/g)) if (!known.has(id)) unresolved.push(`${path} #${id}`);
+    for (const [, id] of read(`docs/${path}`).matchAll(/\bref="#(SZDPER\.\d+[a-z]?)"/g)) if (!known.has(id)) unresolved.push(`${path} #${id}`);
   }
   assert.deepEqual(unresolved, []);
 });
