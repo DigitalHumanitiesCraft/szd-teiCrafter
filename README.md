@@ -10,7 +10,7 @@ unchanged into `docs/core/`, with the Stefan Zweig Digital edition beside it in 
 and the documents in `docs/data/`. The core was formed from the editor that stood in this
 repository until 12 December 2026 and was made general in the teiCrafter repository. This
 repository keeps what belongs to the edition, its configuration, annotation actions, registers,
-documents, annotation rules, evidence and checks. The core is version 0.2.0, a research preview
+documents, annotation rules, evidence and checks. The core is version 0.3.0, a research preview
 that no edition team has used yet.
 
 ## What it does

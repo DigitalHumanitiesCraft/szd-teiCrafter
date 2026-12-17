@@ -38,7 +38,7 @@ This repository holds the original of the editor. It began as a small editor on 
 
 The operator decided on 2026-12-16 that there is one editor. The core becomes general, the SZD edition is separated from it, and this repository takes over the separated core as a copy with version and hash list. It keeps only its edition, namely the edition module, the action registry, the registers, the data, the annotation rules, the evidence, the tests of the edition and the trial with the partners. The documents keep their paths under `docs/data/`, and the operator accepts the editor once, on that new state.
 
-The takeover was carried out on 2026-12-16 on the branch `core-takeover` with version 0.2.0 of the core from commit `99d21e0`, and the copy was renewed on 2026-12-17 with the core at commit `827b83d`, the dated state of version 0.2.0. Interface and generic code are developed in the core and come here only with a newer copy of it. The order of the remaining work, merging, the final core and the acceptance, is in [plan](plan.md).
+The takeover was carried out on 2026-12-16 on the branch `core-takeover` with version 0.2.0 of the core from commit `99d21e0`, and `tools/core-source.json` names the version and commit of the present copy. Interface and generic code are developed in the core and come here only with a newer copy of it. The order of the remaining work, merging, the final core and the acceptance, is in [plan](plan.md).
 
 ## Data basis
 

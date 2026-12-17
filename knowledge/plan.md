@@ -117,7 +117,6 @@ Needs that came from work on this editor concern generic code, so they are raise
 
 - The operator is asked what "accepted" means for a letter, that is who may accept and how the acceptance names that person, and whether the check against TEI All is enough until a project schema exists (ADR-006, ADR-014, ADR-018). The answer does not hold up the acceptance of the editor.
 - The import scope and the authoritative place (ADR-010) and the place of the working state with the withdrawal of a stale acceptance (ADR-011) are built as reversible defaults, taken by the session on 2026-10-30 and 2026-10-31, and have not been confirmed by the operator.
-- The merge of the takeover into `main` depends on the operator, and a replacement of the present core copy by the released version 0.2.0 depends on the core.
 - The editorial work depends on SZD-split for the project ODD and for the correction of the register errors.
 
 ## How work is verified and accepted

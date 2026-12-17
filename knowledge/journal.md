@@ -31,6 +31,12 @@ related: [project, specification, plan]
 
 ## Entries
 
+### 2026-12-17 Core version 0.3.0
+
+- Trigger: operator commission of 2026-12-17 to extend the core by one general function and publish it, with this editor following.
+- Changed: `node tools/take-over-core.mjs` renewed `docs/core/` with the core at `4813348`. A mark that a pointer scheme names is kept from being removed, and an HTML page answered for a missing document is refused. The new function, attributes of the elements around the caret, adds nothing here, because every entry of the registry with attributes describes an element the text view draws as a mark. Registry, slots and documents are unchanged.
+- Evidence: `node tools/check-edition.mjs` of the core and `npm run check` of this repository.
+
 ### 2026-12-17 Annotation rules in the form the core checks
 
 - Trigger: operator commission to curate the knowledge base after publication.
