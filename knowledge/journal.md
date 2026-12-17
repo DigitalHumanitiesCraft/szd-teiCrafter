@@ -38,7 +38,7 @@ related: [project, specification, plan]
 
 - Trigger: operator decision of 2026-12-17 that this editor and teiCrafter go online together once the checks pass.
 - Changed: `node tools/take-over-core.mjs` renewed `docs/core/` with the core at `827b83d`, the dated state of version 0.2.0. It corrects the two faults of the action menu found here, names a reference by the register that holds it, keeps a mark whose `xml:id` other places point to, and shows the whole tag in the preview of a change. The documents and their index are unchanged.
-- Evidence: hash list, unit and browser checks of this repository. The acceptance of the edition by the operator is open.
+- Evidence: hash list, unit and browser checks of this repository. The operator accepted the published pages on the same day („die Seiten passen“).
 
 ### 2026-12-17 Renewal of the core copy at a15088f
 

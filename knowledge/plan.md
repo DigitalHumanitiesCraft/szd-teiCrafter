@@ -50,7 +50,7 @@ Done on 2026-12-16 on the branch `core-takeover`, with version 0.2.0 of the core
 
 The operator decided on 2026-12-17 that the result goes online together with teiCrafter, on the core at `827b83d` ([journal](journal.md#2026-12-17-publication-on-the-core-at-827b83d)). Still open:
 
-- The operator accepts the edition on the new state.
+- The operator accepted the published pages on 2026-12-17. Whether this is also the acceptance that proof 1 of version 1.0 of the core asks for is confirmed when that version is due.
 - The check `predecessor` of the core, named as the entry condition of the takeover, was not run in this repository and is to be confirmed from the core's own record.
 
 ### Taking over a newer core
