@@ -81,7 +81,7 @@ The editor adds `persName` whose `@ref` points to the person index entry, or to 
 - Person index entries in `persName/@ref`, form `#SZDPER.{n}` as in the holdings. The GAMS RDF transform (`szd-TORDF.xsl` in SZD-split) appends `@ref` to `https://gams.uni-graz.at/o:szd.personen`, so a full URI would yield a broken resource. The editor still reads the full URI that its earlier versions wrote.
 - GND URIs for persons outside the index, form `http://d-nb.info/gnd/{id}` as in the holdings.
 - Organisations in `orgName/@ref` as the GND of their index entry, or `https://gams.uni-graz.at/o:szd.organisation#SZDORG.{n}` for an entry without one, as in the holdings.
-- Places in `placeName/@ref` as the GND and `http://www.geonames.org/{id}` separated by a space, see [annotation](annotation.md#places).
+- Places in `placeName/@ref` as the GND and `http://www.geonames.org/{id}` separated by a space, see [annotation](annotation.md#placename).
 - IIIF manifests derived from the object id by the slot `manifestFor` in `docs/edition/edition.js`.
 
 ## Proposal files

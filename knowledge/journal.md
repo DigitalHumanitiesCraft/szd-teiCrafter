@@ -23,16 +23,20 @@ related: [project, specification, plan]
 
 ## Open
 
-- `knowledge/annotation.md` is not in the entry form that the core's `tools/check-edition.mjs` reads (a section `## Entries` with one `### \`element\`` entry per kind of mark and the fields Guidelines, Meaning here, Applies to and Example), so the check reports the document and each of the eleven actions as a problem. Recommended: rewrite the rules into that form without changing their content, which also lets the check compare the values of `@cert` and the registers.
-- Findings for the core from the visual review of 2026-12-17, with reproductions in the journal entry of that day: the key letter in the tooltip and the menu that covered the selected word are corrected in the core at `827b83d`. Open is that `check-edition` keys a kind of mark by element and fixed values only, so the salutation and the closing formula, both `salute`, share one key.
 - The check `predecessor` of the core, the entry condition of the takeover, was not run here. Its result is to be read from the core's own record.
-- szd-htr reads files of this repository by their old paths, `pipeline/check_review_editor.mjs` the modules under `docs/js/` and `docs/data/actions.json`, `pipeline/freeze_tei_inputs.py` the TEI schema under `docs/schemas/`. Both are to be changed in szd-htr before the merge reaches its clone.
 - Findings for the core, seen in the visual review of 2026-12-16 at 360 px. When the start of a selection lies above the visible part of the editor, Ctrl+. opens no menu and gives no message, and the next letter typed replaces the selection. At `H~~amb~~[?]` F8 first suggests Unsicher, which wraps the deletion marker inside `unclear` and leaves it unresolved there.
 - The person index holds `SZDPER.2080a`, which the editor accepts ([data](data.md#limits)). Whether the suffix is intended is to be clarified with SZD-split.
 - `tools/trial-run/setup.ps1` clones `main`, so the trial run shows the new layout only after the merge, and it was not run on the new layout.
 - Editorial decisions remain in the [plan](plan.md#open-decisions-and-dependencies).
 
 ## Entries
+
+### 2026-12-17 Annotation rules in the form the core checks
+
+- Trigger: operator commission to curate the knowledge base after publication.
+- Changed: [annotation](annotation.md) holds one entry per kind of mark in the form of the core, with the rules of 2026-10-31 and of the letter parts unchanged in content. Deletion, uncertain reading and addition had no entry and now state the marker they resolve and that their attributes have no rule yet. The salutation and the closing formula share the entry `salute`, because the core keys a kind of mark by element and fixed values.
+- Corrected: szd-htr read this repository by its old paths. `pipeline/check_review_editor.mjs` and `pipeline/freeze_tei_inputs.py` there now use `docs/core/` and `docs/edition/`, and the review check ran through every document of its selection in candidate-v12.
+- Evidence: `node tools/check-edition.mjs` of the core reports no problem for this repository.
 
 ### 2026-12-17 Publication on the core at 827b83d
 
