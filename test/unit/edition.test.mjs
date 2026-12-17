@@ -38,12 +38,15 @@ test("docs/core is the core version tools/core-source.json names, unchanged, and
   assert.match(page, /href="core\/css\/app\.css"/);
 });
 
-test("the edition passes the slot check of the core, and every file a slot names exists", () => {
+test("the edition passes the slot check of the core, speaks German, and every file a slot names exists", () => {
   const schema = JSON.parse(read("docs/core/edition.schema.json"));
   assert.deepEqual(checkEdition(edition, schema), []);
+  // The core speaks English when the slot is left out; the edition team works in German.
+  assert.equal(edition.language, "de");
   const named = [
     edition.actions,
     edition.documents,
+    edition.newDocument.template,
     ...edition.schemas.map((/** @type {{ url: string }} */ s) => s.url),
     ...Object.values(edition.registers).map((/** @type {{ file: string }} */ r) => r.file),
     ...edition.footer.flatMap((/** @type {{ image?: string }} */ f) => (f.image ? [f.image] : [])),
@@ -51,12 +54,12 @@ test("the edition passes the slot check of the core, and every file a slot names
   for (const path of named) assert.ok(existsSync(join(DOCS, path)), `${path} is named by edition.js but missing`);
 });
 
-test("the registry holds the seven actions of the edition, and TEI All knows each of them", () => {
+test("the registry holds the actions and letter parts of knowledge/annotation.md, and TEI All knows each of them", () => {
   const registry = JSON.parse(read("docs/edition/actions.json"));
   const schema = schemaChecker(read(`docs/${edition.schemas.at(-1).url}`));
   const actions = checkAgainstSchema(loadActions(registry), schema);
   assert.deepEqual(
-    actions.map((a) => `${a.id} ${a.label} ${a.key} <${a.element}> ${a.resolves?.marker ?? "-"} ${a.refused || "ok"}`),
+    actions.map((a) => `${a.id} ${a.label} ${a.key} <${a.element}>${a.within ? ` in <${a.within}>` : ""} ${a.resolves?.marker ?? "-"} ${a.refused || "ok"}`),
     [
       "person Person p <persName> - ok",
       "place Ort o <placeName> - ok",
@@ -65,6 +68,10 @@ test("the registry holds the seven actions of the edition, and TEI All knows eac
       "del Streichung s <del> ~~([^~\\n<>]+?)~~ ok",
       "unclear Unsicher u <unclear> ([^\\s<>[\\]{}]+)\\[\\?\\] ok",
       "add Ergänzung e <add> \\{([^{}\\n<>]+)\\} ok",
+      "dateline Ort und Datum l <dateline> in <opener> - ok",
+      "salutation Anrede a <salute> in <opener> - ok",
+      "greeting Gruß r <salute> in <closer> - ok",
+      "signature Unterschrift i <signed> in <closer> - ok",
     ],
   );
 });

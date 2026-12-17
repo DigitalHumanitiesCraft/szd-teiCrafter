@@ -1,6 +1,7 @@
 // One short case per slot of the SZD edition, in Chromium on the editor as
 // docs/ serves it: the facsimile from GAMS, the person index, a place from the
-// GND with its GeoNames link, the date of the letter, and the document list.
+// GND with its GeoNames link, the date of the letter, the German interface,
+// an unedited save, and the document list.
 // GAMS and lobid-gnd are answered by the stand-ins of ../services.mjs, and a
 // case fails on any other request outside the test server and on a console
 // error. What the core does with these slots is checked in teiCrafter.
@@ -12,7 +13,8 @@ import { after, afterEach, before, test } from "node:test";
 import { chromium } from "playwright";
 import { DOCS, DOCUMENTS, installServices, serve } from "../services.mjs";
 
-const LETTER = readFileSync(join(DOCS, "data", "o_szd.1222.tei.xml"), "utf8");
+const LETTER_BYTES = readFileSync(join(DOCS, "data", "o_szd.1222.tei.xml"));
+const LETTER = LETTER_BYTES.toString("utf8");
 /** The address the letter had before the takeover, which links and the guides still use. */
 const OLD_ADDRESS = "/?doc=data/o_szd.1222.tei.xml";
 
@@ -94,9 +96,12 @@ async function apply(page) {
 
 const text = (/** @type {import("playwright").Page} */ page, /** @type {string} */ sel) => page.locator(sel).innerText().then((s) => s.trim());
 
-test("the letter opens at its old address, with its facsimile from GAMS through the manifest the edition derives", async () => {
+test("the letter opens at its old address in the German interface, with its facsimile from GAMS through the manifest the edition derives", async () => {
   const { page, asked } = await open(OLD_ADDRESS);
   await facsimileShown(page, 2);
+  // The core speaks English unless the edition sets its language.
+  assert.equal(await page.evaluate(() => document.documentElement.lang), "de");
+  assert.match(await page.getAttribute("#tei-save", "data-tip") ?? "", /^Speichern\n/);
   assert.equal(await editorText(page), LETTER.replace(/\r\n/g, "\n"));
   assert.match(await text(page, "#doc-meta"), /^o_szd\.1222\.tei\.xml/);
   assert.deepEqual(asked.slice(0, 2), ["https://gams.uni-graz.at/o:szd.1222/sdef:IIIF/getManifest", "https://gams.uni-graz.at/stand-in/o_szd.1222/1.png"]);
@@ -142,6 +147,15 @@ test("a person is linked to the person index of Stefan Zweig Digital, a place to
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   assert.equal(download.suggestedFilename(), "o_szd.1222.tei.xml");
   assert.equal(readFileSync(/** @type {string} */ (await download.path()), "utf8"), expected);
+});
+
+test("saving the unedited letter hands over a download with the bytes of the file", async () => {
+  const { page } = await open(OLD_ADDRESS);
+  await facsimileShown(page, 2);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
+  assert.equal(download.suggestedFilename(), "o_szd.1222.tei.xml");
+  assert.ok(readFileSync(/** @type {string} */ (await download.path())).equals(LETTER_BYTES), "the download differs from the file");
+  await page.waitForFunction(() => /als Download übergeben/i.test(document.getElementById("xml-status")?.textContent ?? ""), null, { timeout: 5000 });
 });
 
 test("the document list offers every document by collection and opens another one with its facsimile", async () => {

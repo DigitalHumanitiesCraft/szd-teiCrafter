@@ -23,6 +23,8 @@ const ORGANISATION_INDEX = "https://gams.uni-graz.at/o:szd.organisation#";
 const registerMeta = (e) => [e.dates, e.gnd && `GND ${e.gnd}`, e.id];
 
 export default {
+  /** The language of the interface: the edition team works in German, and the browser cases test the German texts. */
+  language: "de",
   name: "Stefan Zweig Digital",
   /** Product name for the title fallback, the acceptance note and browser storage. */
   product: "teiCrafter SZD",
@@ -105,6 +107,12 @@ export default {
    */
   actions: "edition/actions.json",
   /**
+   * Beside its actions a person may mark a passage with any other element of
+   * the schema, written only where TEI allows it at that place, such as a
+   * foreign word in <foreign xml:lang="fr">.
+   */
+  otherElements: true,
+  /**
    * The schemas, strictest first (ADR-014). The editor validates against the
    * first one that loads. The project schema is the RELAX NG generated from
    * the ODD of SZD-split, pinned here once it exists (ADR-010); TEI All of
@@ -122,6 +130,7 @@ export default {
   registers: {
     persons: {
       label: "SZD-Personenindex",
+      explain: "Beim Tippen wird im SZD-Personenindex gesucht, einer Datei dieser Edition.",
       file: "edition/register/szd-persons.json",
       idExample: "SZDPER.2188",
       ignore: ["Frau", "Fräulein", "Herr", "Herrn", "Dr", "Doktor", "Professor", "Prof"],
@@ -137,6 +146,7 @@ export default {
     },
     organisations: {
       label: "SZD-Organisationsindex",
+      explain: "Beim Tippen wird im SZD-Organisationsindex gesucht, einer Datei dieser Edition.",
       file: "edition/register/szd-organisations.json",
       idExample: "SZDORG.42",
       ignore: ["der", "die", "das", "dem", "den", "des"],
@@ -163,6 +173,7 @@ export default {
   authorities: {
     gnd: {
       label: "GND",
+      explain: "Die Suche in der GND fragt erst auf deinen Klick oder Enter im Suchfeld die Gemeinsame Normdatei über den Dienst lobid.org und schickt dafür nur den Suchtext und die gesuchte Art dorthin. Verknüpft wird erst, was du auswählst.",
       where: "in der GND",
       idExample: "eine GND-ID",
       search: searchGnd,
@@ -178,6 +189,7 @@ export default {
     },
     geonames: {
       label: "GeoNames",
+      explain: "Eine GeoNames-Kennung kommt aus dem GND-Datensatz des Ortes; GeoNames selbst wird nicht gefragt.",
       idExample: "gn:2761367",
       /** @param {string} value */
       isId: (value) => /^gn:\d+$/i.test(value.trim()) || /geonames\.org\/\d+$/.test(value.trim()),
@@ -191,6 +203,23 @@ export default {
     },
   },
 
+  /**
+   * New documents, empty or from a text file, with the header the holdings
+   * share: title, shelfmark and the GAMS object id, which the facsimile is
+   * looked up by (manifestFor), and the body inside div type="document".
+   * The converted holdings also list a facsimile with one surface per page
+   * and point to it from each pb; a new document has no images the editor
+   * knows of, so its page breaks carry no @facs.
+   */
+  newDocument: {
+    template: "edition/template.tei.xml",
+    fields: [
+      { name: "objectId", label: "Objekt-ID", pattern: "^o_szd\\.\\d+$", hint: "In der Form o_szd.1234, wie GAMS das Objekt nennt." },
+      { name: "shelfmark", label: "Signatur", hint: "Etwa SZ-SAM/B7.37.", placeholder: "Signatur fehlt noch." },
+    ],
+    placeholders: ["Angaben zur Veröffentlichung fehlen noch."],
+  },
+
   /** The marked text without line breaks and HTR marker syntax, as a search query. @param {string} text */
   searchText: (text) => text.replace(/<[^>]*>/g, " ").replace(/~~|\[\?\]|[{}]/g, "").replace(/\s+/g, " ").trim(),
 
@@ -202,7 +231,7 @@ export default {
     /** @param {string} code */
     id: (code) => `editor-${code}`,
     /** @param {string} code */
-    xml: (code) => `<respStmt xml:id="editor-${code}"><resp>Edited in teiCrafter SZD under a pseudonym</resp><name>${code}</name></respStmt>`,
+    xml: (code) => `<respStmt xml:id="editor-${code}"><resp>Bearbeitet im teiCrafter SZD unter einem Pseudonym</resp><name>${code}</name></respStmt>`,
     note: "Bearbeitet im teiCrafter SZD.",
   },
 

@@ -6,7 +6,7 @@ project:
 status: draft
 language: en
 created: 2026-10-31
-updated: 2026-12-16
+updated: 2026-12-17
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -21,7 +21,7 @@ related: [data, specification, plan]
 
 # Annotation
 
-The rules by which persons, places, organisations and dates are marked in the transcription body. They follow the conventions of the Stefan Zweig Digital holdings where those exist (SZD-split `knowledge/data-model.md` and `collections.md`), and record the operator's choices of 2026-10-31 where they do not, including the cases that the first annotation run by LLM agents left open. They are a first stage that a project ODD with Schematron will take over (ADR-010), and they belong to the SZD edition. Works and letter metadata are later stages in [plan](plan.md#later-for-the-edition).
+The rules by which persons, places, organisations, dates and the parts of a letter are marked in the transcription body. They follow the conventions of the Stefan Zweig Digital holdings where those exist (SZD-split `knowledge/data-model.md` and `collections.md`), and record the operator's choices of 2026-10-31 where they do not, including the cases that the first annotation run by LLM agents left open. They are a first stage that a project ODD with Schematron will take over (ADR-010), and they belong to the SZD edition. Works and letter metadata are later stages in [plan](plan.md#later-for-the-edition).
 
 ## Scope
 
@@ -64,6 +64,18 @@ A name is marked for what the passage refers to. When the evidence does not sett
 - A date that the text leaves incomplete or relative (`am 10.`, `8.Oktober`, `Montag`, `gestern`) is inferred from the date of the letter and marked `@cert="low"`. A season is a window of its meteorological months (spring March to May, summer June to August, autumn September to November, winter December to February), with `@cert="low"` when the year is inferred.
 - A date that cannot be inferred stays without a value and counts as open work.
 - Not marked are times of day, durations, adjectives such as `heutig`, event names such as `D-Day`, and the placeholders of printed forms such as `Datum des Poststempels`.
+- The date dialog offers `@cert` with the values `low`, `medium`, `high` and `unknown` of the TEI. These rules use only `low`, and the other values have no rule yet.
+
+## Letter parts
+
+The opening and closing formulas of a letter are marked as parts that take the place of a whole paragraph. The HTR output writes each of them as a paragraph of its own, and the editor turns the tags of that paragraph into the tags of the part inside `opener` at the start or `closer` at the end of the division, which it creates or joins. Only the tags change, and the text keeps its `lb`, HTR markers and marks. The operator agreed to the proposal that these four parts belong to the set of the edition (recorded in the knowledge base of the core, `knowledge/design.md`, operator feedback of 2026-12-16, as a paraphrase).
+
+- Place and date, element [`dateline`](https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-dateline.html) inside [`opener`](https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-opener.html), for the paragraph that names where and when the letter was written. In `o_szd.1222` it is the first paragraph, `Hotel Westminster` and `Nizza, den 4.Januar 1935.` on one line, so the hotel stands inside the `dateline`. The date inside it is marked as a `date` of its own.
+- Salutation, element [`salute`](https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-salute.html) inside `opener`, for the paragraph that addresses the recipient, `Liebe Frau Meingast!` in `o_szd.1222`. The name in it is marked as a person.
+- Closing formula, element `salute` inside [`closer`](https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-closer.html), for the paragraph with the greeting, `Mit besten Grüssen Ihr` in `o_szd.1222`.
+- Signature, element [`signed`](https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-signed.html) inside `closer`, for the paragraph with the name of the writer, `Stefan[?]` in `o_szd.1222` and `Stefan Zweig` in `o_szd.1079`. The name in it is marked as a person, and an HTR marker in it stays open work.
+- A part replaces only a whole paragraph. A formula that shares its paragraph with running text, as `grüße Sie herzlichst` and `als Ihr freundschaftlich ergebenster` at the end of the last paragraph of `o_szd.1079`, stays unmarked until the paragraph is divided in the XML view.
+- The TEI places `opener` before and `closer` after the running text of a division. Where paragraphs follow the signature, as the two paragraphs after `Stefan[?]` in `o_szd.1222`, the schema refuses the `closer`, and the editor names the reason. Whether such paragraphs become a `postscript` is not decided.
 
 ## Line breaks and open work
 
