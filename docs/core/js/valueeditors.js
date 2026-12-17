@@ -6,20 +6,23 @@
 // schema and writes it. Every text an editor shows is built here, in one
 // place per editor, so that the interface texts can later move to labels.
 
-import { dateContext, isIsoDate, parseDate } from "./dates.js";
+import { dateContext, isBareDay, isIsoDate, parseDate, unreadPart } from "./dates.js";
+import { explanation, WORDS } from "./explain.js";
 import { cleanQuery, documentEntries, registerEntry, searchEntries, searchRegister } from "./register.js";
+import { elementEnd, readAttribute, scan } from "./lib/xmlscan.js";
 import { arrowNavigation, renderResults, setStatus } from "./ui.js";
+import { list, t } from "./labels.js";
 
 /**
  * @typedef {import("./actions.js").Field} Field
  * @typedef {{
- *   label: string, file?: string, element?: string, name?: string, ignore?: string[], idExample?: string,
+ *   label: string, file?: string, element?: string, name?: string, ignore?: string[], idExample?: string, explain?: string,
  *   ref?: (id: string) => string, idOf?: (ref: string) => string, isId?: (value: string) => boolean,
  *   choiceOf?: (entry: any) => string, metaOf?: (entry: any) => string[],
  * }} Register a register of the edition: a file of entries, or the elements
  *   with xml:id of the document that `element` selects, named by their child `name`
  * @typedef {{
- *   label: string, where?: string, idExample?: string, search?: (query: string, type: string, helpers: { fold: (s: string) => string }) => Promise<any[]>,
+ *   label: string, where?: string, idExample?: string, explain?: string, search?: (query: string, type: string, helpers: { fold: (s: string) => string }) => Promise<any[]>,
  *   isId: (value: string) => boolean, ref: (id: string) => string, idOf: (ref: string) => string,
  *   choiceOf?: (hit: any) => string, metaOf?: (hit: any) => string[],
  * }} Authority an authority lookup of the edition; `where` names it after
@@ -27,10 +30,11 @@ import { arrowNavigation, renderResults, setStatus } from "./ui.js";
  * @typedef {{
  *   registers: Record<string, Register>, authorities: Record<string, Authority>,
  *   fold: (s: string) => string, searchText: (text: string) => string,
- *   docText: () => string, documentDate: () => string | null,
+ *   docText: () => string, documentDate: () => string | null, months?: Record<string, number>, completes?: boolean,
  * }} Sources what the editors read beyond the field: the registers and
  *   authorities of the edition, the folding of searches, the marked text as a
- *   query, the document and its date
+ *   query, the document and its date, the month names the edition adds to
+ *   the reading of dates, and whether it completes dates from the document date
  * @typedef {{
  *   names: string[], element: HTMLElement,
  *   read: () => { attrs: Record<string, string>, error: string },
@@ -59,13 +63,26 @@ function el(tag, props = {}, children = []) {
 /** The id of an input of an attribute; the attribute name may hold a colon, as xml:lang. @param {string} name @param {string} [part] */
 export const fieldId = (name, part = "") => `mark-${name.replace(/[^\w-]/g, "_")}${part ? `-${part}` : ""}`;
 
-/** A field with its label, the description of the schema as its tooltip, and a line for its message. @param {Field} f @param {HTMLElement} input */
+/**
+ * Gives the description of the schema to the caption of a field as its
+ * tooltip, shown on hover, touch or keyboard focus of the caption, so that it
+ * never stands over the fields while one of them is typed in.
+ * @param {HTMLElement} caption @param {string} [description]
+ */
+function describe(caption, description) {
+  if (!description) return;
+  caption.dataset.tip = description;
+  caption.tabIndex = 0;
+}
+
+/** A field with its label, the description of the schema at its caption, and a line for its message. @param {Field} f @param {HTMLElement} input */
 function labelled(f, input) {
   const message = el("p", { className: "field-message", id: fieldId(f.name, "message") });
   message.setAttribute("role", "status");
-  const caption = el("span", { className: "field-label", textContent: f.label }, [" ", el("code", { textContent: `@${f.name}` })]);
+  const name = el("code", { textContent: `@${f.name}` });
+  const caption = el("span", { className: "field-label", textContent: f.label }, [" ", name]);
   const label = el("label", { className: "field" }, [caption, input]);
-  if (f.description) label.dataset.tip = f.description;
+  describe(name, f.description);
   return { box: el("div", { className: "field-box" }, [label, message]), message };
 }
 
@@ -87,8 +104,8 @@ export function editorFor(fields, ctx) {
 function lineEditor(f, ctx) {
   const input = el("input", { type: "text", id: fieldId(f.name), autocomplete: "off", value: ctx.current?.[f.name] ?? "" });
   if (f.kind === "number") input.inputMode = "decimal";
-  if (f.kind === "date") input.placeholder = "JJJJ-MM-TT";
-  if (f.several) input.placeholder = "Mehrere Werte durch Leerzeichen getrennt";
+  if (f.kind === "date") input.placeholder = t("date.placeholderDay");
+  if (f.several) input.placeholder = t("value.several");
   const { box } = labelled(f, input);
   input.addEventListener("input", ctx.changed);
   return { names: [f.name], element: box, read: () => ({ attrs: { [f.name]: input.value.trim() }, error: "" }), focus: () => input.focus() };
@@ -109,18 +126,18 @@ function listEditor(f, ctx) {
   const extra = [];
   if (f.closed && !f.several) {
     const select = el("select", { id: fieldId(f.name) });
-    select.append(el("option", { value: "", textContent: f.required ? "Bitte wählen" : "Ohne Wert" }));
+    select.append(el("option", { value: "", textContent: f.required ? t("value.choose") : t("value.none") }));
     for (const v of f.values) select.append(el("option", { value: v.value, textContent: v.label === v.value ? v.value : `${v.label} (${v.value})` }));
     // A value of the file outside the list stays visible and is kept unless changed.
-    if (current && !f.values.some((v) => v.value === current)) select.append(el("option", { value: current, textContent: `${current} (nicht in der Liste)` }));
+    if (current && !f.values.some((v) => v.value === current)) select.append(el("option", { value: current, textContent: t("value.notInList", { value: current }) }));
     select.value = current;
     input = select;
   } else {
-    const list = el("datalist", { id: fieldId(f.name, "values") });
-    for (const v of f.values) list.append(el("option", { value: v.value, label: v.label === v.value ? v.meaning : v.label }));
+    const options = el("datalist", { id: fieldId(f.name, "values") });
+    for (const v of f.values) options.append(el("option", { value: v.value, label: v.label === v.value ? v.meaning : v.label }));
     input = el("input", { type: "text", id: fieldId(f.name), autocomplete: "off", value: current });
-    input.setAttribute("list", list.id);
-    extra.push(list);
+    input.setAttribute("list", options.id);
+    extra.push(options);
   }
   const showMeaning = () => {
     const v = f.values.find((x) => x.value === input.value.trim());
@@ -135,23 +152,81 @@ function listEditor(f, ctx) {
   const { box } = labelled(f, input);
   box.append(...extra, hint);
   showMeaning();
-  return { names: [f.name], element: box, read: () => ({ attrs: { [f.name]: input.value.trim() }, error: "" }), focus: () => input.focus() };
+  return {
+    names: [f.name], element: box, focus: () => input.focus(),
+    read: () => {
+      const { value, error } = listValue(f, input.value, current);
+      return { attrs: { [f.name]: value }, error };
+    },
+  };
+}
+
+/** The reason a value is not in a closed list. @param {Field} f @param {string} value */
+const notAllowed = (f, value) => t("value.notAllowed", { value, name: f.name, allowed: f.values.map((x) => x.value).join(", ") });
+
+/**
+ * What a list field writes for what was typed. In a closed list that takes
+ * several values the line is free text, so each word must be a value of the
+ * list or the label of one, which becomes its value; the whole line may also
+ * be a label. A value the file already held is kept unless changed, as in
+ * the choice of a single value. Anything else is the reason it is refused.
+ * @param {Field} f @param {string} typed @param {string} [current] the value in the file
+ * @returns {{ value: string, error: string }}
+ */
+export function listValue(f, typed, current = "") {
+  const text = typed.trim();
+  if (!f.closed || !text) return { value: text, error: "" };
+  const fold = (/** @type {string} */ s) => s.toLocaleLowerCase();
+  const byLabel = (/** @type {string} */ t) => f.values.find((v) => fold(v.label) === fold(t))?.value;
+  const whole = byLabel(text);
+  if (whole !== undefined) return { value: whole, error: "" };
+  const kept = current.trim().split(/\s+/);
+  const words = [];
+  for (const t of text.split(/\s+/)) {
+    const value = f.values.some((v) => v.value === t) || kept.includes(t) ? t : byLabel(t);
+    if (value === undefined) return { value: text, error: notAllowed(f, t) };
+    words.push(value);
+  }
+  return { value: words.join(" "), error: "" };
 }
 
 /** The date attributes that form the date editor, in the order of its forms. */
 const DATE_NAMES = ["when", "from", "to", "notBefore", "notAfter"];
-/** The forms of a date and the attributes each writes. */
+/** The forms of a date and the attributes each writes; the label, the captions of the attributes and the placeholder are texts of the interface. */
 const FORMS = [
-  { key: "when", label: "Genau oder teilweise", names: ["when"], captions: { when: "Datum" }, placeholder: "JJJJ, JJJJ-MM oder JJJJ-MM-TT" },
-  { key: "range", label: "Zeitraum", names: ["from", "to"], captions: { from: "von", to: "bis" }, placeholder: "JJJJ-MM-TT" },
-  { key: "span", label: "Ungefähr, zwischen", names: ["notBefore", "notAfter"], captions: { notBefore: "frühestens", notAfter: "spätestens" }, placeholder: "JJJJ" },
+  { key: "when", names: ["when"], placeholder: "date.placeholderAny" },
+  { key: "range", names: ["from", "to"], placeholder: "date.placeholderDay" },
+  { key: "span", names: ["notBefore", "notAfter"], placeholder: "date.placeholderYear" },
 ];
+
+/**
+ * The nearest element before `pos` whose @when names a month of a year, with
+ * the words it marks, from which a day the text names alone takes month and year.
+ * @param {string} text @param {number} pos
+ * @returns {{ when: string, words: string } | null}
+ */
+function precedingDate(text, pos) {
+  const s = scan(text);
+  for (let i = s.tokens.length - 1; i >= 0; i--) {
+    const t = s.tokens[i];
+    if (t.to > pos || (t.kind !== "start" && t.kind !== "empty")) continue;
+    const a = readAttribute(text, t.from, "when").attribute;
+    const when = a ? text.slice(a.valueFrom, a.valueTo).trim() : "";
+    if (!/^\d{4}-\d{2}(?:-\d{2})?$/.test(when) || !isIsoDate(when)) continue;
+    const end = t.kind === "start" ? elementEnd(s, i).end : null;
+    const words = end ? text.slice(t.to, end.from).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
+    return { when, words };
+  }
+  return null;
+}
 
 /**
  * The date: the reading of the marked words proposed in one of the forms the
  * entry allows (a day or part of one, a span, an earliest and latest date),
- * completed from the date of the document where the edition gives one. A
- * selection with words around the date is offered trimmed to the date part.
+ * completed from the date of the document where the edition gives one; a day
+ * named alone takes month and year from the nearest date before it otherwise,
+ * and the dialog names that date. A selection with words around the date is
+ * offered trimmed to the date part.
  * A date inferred rather than read sets a certainty attribute of the entry to
  * low, which the person can change.
  * @param {Field[]} fields @param {Context} ctx @returns {ValueEditor}
@@ -164,18 +239,20 @@ function dateEditor(fields, ctx) {
   const trimRow = el("label", { className: "check-row", id: "mark-date-trim-row" });
   const trim = el("input", { type: "checkbox", id: "mark-date-trim" });
   const partText = el("span", { id: "mark-date-part" });
-  trimRow.append(trim, el("span", {}, ["Nur „", partText, "“ auszeichnen"]));
-  const fieldset = el("fieldset", { className: "date-forms" }, [el("legend", { textContent: "Form" })]);
+  const [beforePart, afterPart] = t("date.onlyPart", { part: "\u0000" }).split("\u0000");
+  trimRow.append(trim, el("span", {}, [beforePart, partText, afterPart]));
+  const fieldset = el("fieldset", { className: "date-forms" }, [el("legend", { textContent: t("date.form") })]);
   const groups = forms.map((form) => {
     const radio = el("input", { type: "radio", name: "mark-date-form", value: form.key });
-    fieldset.append(el("label", {}, [radio, ` ${form.label}`]));
+    fieldset.append(el("label", {}, [radio, ` ${t(`date.form.${form.key}`)}`]));
     const group = el("div", { className: "date-fields" });
     group.dataset.form = form.key;
     for (const n of form.names.filter((x) => names.includes(x))) {
       const f = /** @type {Field} */ (fields.find((x) => x.name === n));
-      inputs[n] = el("input", { type: "text", id: fieldId(n), autocomplete: "off", placeholder: form.placeholder });
-      const label = el("label", {}, [`${form.captions[/** @type {keyof typeof form.captions} */ (n)] ?? f.label} `, el("code", { textContent: `@${n}` }), inputs[n]]);
-      if (f.description) label.dataset.tip = f.description;
+      inputs[n] = el("input", { type: "text", id: fieldId(n), autocomplete: "off", placeholder: t(form.placeholder) });
+      const name = el("code", { textContent: `@${n}` });
+      const label = el("label", {}, [`${t(`date.caption.${n}`)} `, name, inputs[n]]);
+      describe(name, f.description);
       group.append(label);
     }
     return { form, radio, group };
@@ -185,6 +262,10 @@ function dateEditor(fields, ctx) {
   const message = el("p", { className: "field-message", id: "mark-date-message" });
   // A note that the date was read only in part stays while the values change.
   const note = el("p", { className: "field-hint", id: "mark-date-note" });
+  // How the proposal comes about stands beside the date fields of every form.
+  const reading = WORDS.date.text({ months: !!Object.keys(ctx.sources.months ?? {}).length, documentDate: !!ctx.sources.completes, certainty: false });
+  const certain = WORDS.date.text({ months: !!Object.keys(ctx.sources.months ?? {}).length, documentDate: !!ctx.sources.completes, certainty: true });
+  for (const g of groups) g.group.append(explanation(WORDS.date.topic, () => (box.closest("form")?.querySelector("#mark-cert") ? certain : reading)));
   box.append(trimRow, fieldset, ...groups.map((g) => g.group), note, message);
 
   const chosen = () => groups.find((g) => g.radio.checked) ?? groups[0];
@@ -198,7 +279,9 @@ function dateEditor(fields, ctx) {
     form = (ctx.current.from || ctx.current.to ? "range" : ctx.current.notBefore || ctx.current.notAfter ? "span" : "when");
     trimRow.hidden = true;
   } else {
-    const parsed = parseDate(ctx.sel.text, dateContext(ctx.sources.documentDate()));
+    const own = dateContext(ctx.sources.documentDate());
+    const before = !own && isBareDay(ctx.sel.text) ? precedingDate(ctx.sources.docText(), ctx.sel.from) : null;
+    const parsed = parseDate(ctx.sel.text, own ?? dateContext(before?.when), ctx.sources.months);
     part = parsed ? parsed.at : part;
     if (parsed?.form === "range" && inputs.from) {
       inputs.from.value = parsed.from;
@@ -219,7 +302,11 @@ function dateEditor(fields, ctx) {
     trimRow.hidden = !around;
     partText.textContent = parsed ? ctx.sel.text.slice(part.from, part.to) : "";
     trim.checked = around && !partial;
-    note.textContent = partial ? `Nur „${ctx.sel.text.slice(part.from, part.to)}“ wurde als Datum erkannt. Bitte den Wert prüfen.` : "";
+    // Words or digits the rules did not read may change the date, as „um 1934“
+    // or „Pfingsten 1934“ read as 1934: the proposal stays and says what it was read from.
+    note.textContent = parsed && unreadPart(ctx.sel.text, part) ? t("date.onlyRead", { part: ctx.sel.text.slice(part.from, part.to) }) : "";
+    // A day named alone rests on the date before it, which the person sees and confirms.
+    if (parsed && before) note.textContent = before.words ? t("date.fromBeforeWords", { words: before.words, when: before.when }) : t("date.fromBefore", { when: before.when });
   }
   for (const g of groups) g.radio.checked = g.form.key === form;
   if (!groups.some((g) => g.radio.checked) && groups[0]) groups[0].radio.checked = true;
@@ -240,18 +327,18 @@ function dateEditor(fields, ctx) {
       for (const n of g?.form.names ?? []) {
         if (!inputs[n]) continue;
         const value = inputs[n].value.trim();
-        if (value && !isIsoDate(value)) return { attrs, error: `@${n}: „${value}“ ist kein Datum der Form JJJJ, JJJJ-MM oder JJJJ-MM-TT.` };
+        if (value && !isIsoDate(value)) return { attrs, error: t("date.notIso", { name: n, value }) };
         attrs[n] = value;
       }
       const [a, b] = (g?.form.names ?? []).map((n) => attrs[n]);
       // Compared at their common precision, so 1935-05 to 1935 counts as one year.
       const common = Math.min(a?.length ?? 0, b?.length ?? 0);
-      if (a && b && a.slice(0, common) > b.slice(0, common)) return { attrs, error: "Das Ende liegt vor dem Anfang." };
+      if (a && b && a.slice(0, common) > b.slice(0, common)) return { attrs, error: t("date.endBeforeStart") };
       return { attrs, error: "" };
     },
     focus: () => inputs[chosen()?.form.names.find((n) => inputs[n]) ?? names[0]]?.focus(),
     range: () => (!trimRow.hidden && trim.checked ? part : null),
-    requiredNote: () => "Bitte ein Datum eintragen, etwa 1935-01-04, 1935-01 oder 1935.",
+    requiredNote: () => t("date.required"),
   };
 }
 
@@ -272,14 +359,17 @@ function referenceEditor(f, ctx) {
     .map(([key, type]) => ({ key, type, ...ctx.sources.authorities[key] }))
     .filter((a) => a.label);
   const searching = authorities.filter((a) => a.search);
-  const where = searching.map((a) => a.where ?? `in ${a.label}`).join(" und ");
+  const where = list(searching.map((a) => a.where ?? t("reference.in", { label: a.label })));
   const box = el("div", { className: "field-box reference-editor" });
   const ignore = registers.flatMap((r) => r.ignore ?? []);
   const name = ctx.sources.searchText(ctx.sel.text);
-  const query = el("input", { type: "search", id: fieldId(f.name, "query"), autocomplete: "off", placeholder: "Name suchen", value: cleanQuery(name, ignore) || name });
-  const searchButton = el("button", { type: "button", id: fieldId(f.name, "search"), textContent: registers.length ? `Auch ${where} suchen` : `${where.charAt(0).toUpperCase()}${where.slice(1)} suchen` });
+  const query = el("input", { type: "search", id: fieldId(f.name, "query"), autocomplete: "off", placeholder: t("reference.searchName"), value: cleanQuery(name, ignore) || name });
+  const searchButton = el("button", { type: "button", id: fieldId(f.name, "search"), textContent: registers.length ? t("reference.searchAlso", { where }) : ((text) => text.charAt(0).toUpperCase() + text.slice(1))(t("reference.searchIn", { where })) });
   searchButton.hidden = !searching.length;
-  const queryRow = el("div", { className: "toolbar" }, [el("label", { className: "grow" }, [el("span", { className: "visually-hidden", textContent: "Name suchen" }), query]), searchButton]);
+  const queryRow = el("div", { className: "toolbar" }, [el("label", { className: "grow" }, [el("span", { className: "visually-hidden", textContent: t("reference.searchName") }), query]), searchButton]);
+  // Where the search looks and what it sends where is said by the edition, which alone knows its registers and services.
+  const explained = [...registers, ...authorities].map((s) => s.explain).filter(Boolean).join(" ");
+  if (explained) queryRow.append(explanation(WORDS.reference.topic, explained));
   queryRow.hidden = !registers.length && !searching.length;
   const status = el("p", { className: "status", id: fieldId(f.name, "status") });
   status.setAttribute("role", "status");
@@ -288,9 +378,10 @@ function referenceEditor(f, ctx) {
   authorityHeading.hidden = true;
   const authorityList = el("ul", { className: "results", id: fieldId(f.name, "authority") });
   const examples = [...registers.map((r) => r.idExample), ...authorities.map((a) => a.idExample)].filter(Boolean);
-  const manual = el("input", { type: "text", id: fieldId(f.name), autocomplete: "off", placeholder: examples.length ? `z. B. ${examples.join(" oder ")}` : "" });
-  const manualLabel = el("label", { className: "manual" }, [el("span", { textContent: `Kennung${[...registers, ...authorities].length ? ` (${[...registers, ...authorities].map((s) => s.label).join(" oder ")})` : ""}` }), manual]);
-  if (f.description) manualLabel.dataset.tip = f.description;
+  const manual = el("input", { type: "text", id: fieldId(f.name), autocomplete: "off", placeholder: examples.length ? t("reference.example", { examples: list(examples, "disjunction") }) : "" });
+  const attribute = el("code", { textContent: `@${f.name}` });
+  const manualLabel = el("label", { className: "manual" }, [el("span", { textContent: `${[...registers, ...authorities].length ? t("reference.idFrom", { sources: list([...registers, ...authorities].map((s) => s.label), "disjunction") }) : t("reference.id")} ` }, [attribute]), manual]);
+  describe(attribute, f.description);
   box.append(queryRow, status, registerLists, authorityHeading, authorityList, manualLabel);
   /** Counts the searches, so a late answer for an earlier query is dropped. */
   let asked = 0;
@@ -350,17 +441,20 @@ function referenceEditor(f, ctx) {
         }),
       );
       if (mine !== asked) return;
+      // Without any hit the status line says so in one sentence, in place of a heading per register.
+      const none = !sections.some((x) => x.hits.length) && !!query.value.trim();
+      setStatus(status, "", none ? `${t("reference.noHits", { query: query.value.trim(), registers: list(registers.map((r) => r.label)) })}${searching.length ? ` ${t("reference.enterSearches", { where })}` : ""}` : "");
       registerLists.replaceChildren(
-        ...sections.flatMap(({ r, hits }) => {
-          const list = el("ul", { className: "results", id: fieldId(f.name, `register-${r.key}`) });
-          const heading = el("h3", { className: "results-heading", textContent: `${r.label}${hits.length ? "" : ": keine Treffer"}` });
+        ...sections.filter(() => !none).flatMap(({ r, hits }) => {
+          const results = el("ul", { className: "results", id: fieldId(f.name, `register-${r.key}`) });
+          const heading = el("h3", { className: "results-heading", textContent: hits.length ? r.label : t("reference.registerNoHits", { label: r.label }) });
           renderResults(
-            list,
+            results,
             box,
-            hits.map((h) => ({ id: r.choiceOf?.(h) ?? h.id, title: h.name, meta: (r.metaOf?.(h) ?? [h.dates, h.id]).filter(Boolean).join(" | ") })),
+            hits.map((h) => ({ id: r.choiceOf?.(h) ?? h.id, title: h.name, meta: (r.metaOf?.(h) ?? [h.dates, h.id]).filter(Boolean).join(", ") })),
             pick,
           );
-          return [heading, list];
+          return [heading, results];
         }),
       );
     } catch (err) {
@@ -369,17 +463,21 @@ function referenceEditor(f, ctx) {
   }
   async function searchAuthorities() {
     const cleaned = cleanQuery(query.value, ignore);
-    if (!cleaned || !searching.length) return;
+    if (!searching.length) return;
+    if (!cleaned) {
+      setStatus(status, "", t("reference.nothingSearched", { where }));
+      return;
+    }
     authorityHeading.hidden = false;
     // Hits of an earlier query must not be chosen while this one runs.
     authorityList.replaceChildren();
-    setStatus(status, "", `Suche ${where} …`);
+    setStatus(status, "", t("reference.searching", { where }));
     const mine = ++asked;
     try {
       const all = await Promise.all(searching.map(async (a) => ({ a, hits: await /** @type {NonNullable<Authority["search"]>} */ (a.search)(cleaned, a.type, { fold: ctx.sources.fold }) })));
       if (mine !== asked) return;
-      const items = all.flatMap(({ a, hits }) => hits.map((h) => ({ id: a.choiceOf?.(h) ?? h.id, title: h.name, meta: (a.metaOf?.(h) ?? [h.dates, h.info, `${a.label} ${h.id}`]).filter(Boolean).join(" | ") })));
-      setStatus(status, "", items.length ? "" : `Keine Treffer ${where}. Suchbegriff ändern oder Kennung direkt eingeben.`);
+      const items = all.flatMap(({ a, hits }) => hits.map((h) => ({ id: a.choiceOf?.(h) ?? h.id, title: h.name, meta: (a.metaOf?.(h) ?? [h.dates, h.info, `${a.label} ${h.id}`]).filter(Boolean).join(", ") })));
+      setStatus(status, "", items.length ? "" : t("reference.noHitsWhere", { where }));
       renderResults(authorityList, box, items, pick);
     } catch (err) {
       setStatus(status, "error", err instanceof Error ? err.message : String(err));
@@ -407,12 +505,12 @@ function referenceEditor(f, ctx) {
     refs,
     read() {
       const r = refs();
-      if (r === null) return { attrs: { [f.name]: "" }, error: `„${manual.value.trim()}“ ist keine Kennung ${[...registers, ...authorities].length ? `aus ${[...registers, ...authorities].map((s) => s.label).join(" oder ")}` : "eines Registers"}.` };
-      if (r.length > 1 && !f.several) return { attrs: { [f.name]: "" }, error: `@${f.name} nimmt nur einen Verweis.` };
+      if (r === null) return { attrs: { [f.name]: "" }, error: [...registers, ...authorities].length ? t("reference.notIdFrom", { value: manual.value.trim(), sources: list([...registers, ...authorities].map((s) => s.label), "disjunction") }) : t("reference.notId", { value: manual.value.trim() }) };
+      if (r.length > 1 && !f.several) return { attrs: { [f.name]: "" }, error: `${t("reference.one", { name: f.name })}.` };
       return { attrs: { [f.name]: r.join(" ") }, error: "" };
     },
     focus: () => (queryRow.hidden ? manual : query).focus(),
-    requiredNote: () => `Bitte einen Treffer wählen oder eine Kennung eingeben${examples.length ? `, etwa ${examples.join(" oder ")}` : ""}.`,
+    requiredNote: () => (examples.length ? t("reference.requiredExample", { examples: list(examples, "disjunction") }) : t("reference.required")),
   };
 }
 
@@ -458,7 +556,7 @@ export async function identify(f, value, sources) {
  */
 export function referenceProblem(f, value, sources) {
   const tokens = value.split(/\s+/).filter(Boolean);
-  if (tokens.length > 1 && !f.several) return `@${f.name} nimmt nur einen Verweis`;
+  if (tokens.length > 1 && !f.several) return t("reference.one", { name: f.name });
   for (const ref of tokens) {
     const known =
       f.registers.some((key) => {
@@ -476,7 +574,10 @@ export function referenceProblem(f, value, sources) {
         const id = a?.idOf(ref) ?? "";
         return !!id && a.isId(id) && a.ref(id) === ref;
       });
-    if (!known) return `„${ref}“ in @${f.name} verweist auf keinen Eintrag ${[...f.registers.map((k) => sources.registers[k]?.label), ...Object.keys(f.authorities).map((k) => sources.authorities[k]?.label)].filter(Boolean).join(" oder ").replace(/^(?=.)/, "aus ") || "eines Registers"}`;
+    if (!known) {
+      const named = [...f.registers.map((k) => sources.registers[k]?.label), ...Object.keys(f.authorities).map((k) => sources.authorities[k]?.label)].filter(Boolean);
+      return named.length ? t("reference.unknownFrom", { ref, name: f.name, sources: list(named, "disjunction") }) : t("reference.unknown", { ref, name: f.name });
+    }
   }
   return "";
 }
@@ -494,16 +595,16 @@ export function referenceProblem(f, value, sources) {
 export function valuesProblem(action, attrs, sources, check) {
   for (const [name, value] of Object.entries(attrs)) {
     if (Object.hasOwn(action.fixed ?? {}, name)) {
-      if (action.fixed?.[name] !== value) return `@${name} muss „${action.fixed?.[name]}“ sein`;
+      if (action.fixed?.[name] !== value) return t("value.mustBe", { name, value: action.fixed?.[name] ?? "" });
       continue;
     }
     const f = action.fields.find((x) => x.name === name);
-    if (!f) return `@${name} gehört nicht zur Aktion „${action.label}“`;
-    if (typeof value !== "string") return `@${name} ist kein Text`;
+    if (!f) return t("value.foreign", { name, action: action.label });
+    if (typeof value !== "string") return t("proposals.notText", { name });
     if (!value.trim()) continue;
     if (f.closed) {
       const outside = (f.several ? value.trim().split(/\s+/) : [value.trim()]).find((v) => !f.values.some((x) => x.value === v));
-      if (outside !== undefined) return `„${outside}“ ist kein erlaubter Wert von @${name}, erlaubt sind ${f.values.map((x) => x.value).join(", ")}`;
+      if (outside !== undefined) return notAllowed(f, outside);
     }
     const refused = check(name, value);
     if (refused) return refused.replace(/\.$/, "");

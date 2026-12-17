@@ -10,6 +10,7 @@
 
 import { decodeValue, escapeAttribute, forbiddenCharacter } from "./lib/escape.js";
 import { attributeChange, readAttribute, readTag } from "./lib/xmlscan.js";
+import { t } from "./labels.js";
 
 /**
  * @typedef {import("./schema.js").Kind} Kind
@@ -25,7 +26,13 @@ import { attributeChange, readAttribute, readTag } from "./lib/xmlscan.js";
  *   id: string, label: string, key: string, icon?: string | null, element: string,
  *   fixed?: Record<string, string>, attributes?: ActionAttribute[], requireOne?: string[][],
  *   views: ("xml" | "text")[], suggest?: string | null, resolves?: Resolves | null, enabled: boolean,
- * }} Action
+ *   replaces?: string[], within?: string,
+ * }} Action `replaces` makes the entry a part that takes the place of a whole
+ * element of one of these names, as a paragraph, inside a parent named by
+ * `within` (js/parts.js); `within` alone restricts the marks the entry
+ * describes to those inside that parent. `icon` names a symbol of the sprite
+ * in shell.html without its prefix i-: for marks person, place, org, date,
+ * del, add, unclear, money (a banknote) and goods (a parcel), or null for none
  * @typedef {{
  *   name: string, label: string, kind: Kind, several: boolean, closed: boolean,
  *   values: { value: string, label: string, meaning: string }[], description: string,
@@ -40,7 +47,7 @@ const NAME = /^[A-Za-z_][\w.:-]*$/;
 const VIEWS = ["xml", "text"];
 const KINDS = ["text", "list", "reference", "date", "number"];
 /** Keys of an entry the core reads; any other is refused, so a misspelt key does not silently switch a rule off. */
-const ENTRY_KEYS = new Set(["id", "label", "key", "icon", "element", "fixed", "attributes", "requireOne", "views", "suggest", "resolves", "enabled"]);
+const ENTRY_KEYS = new Set(["id", "label", "key", "icon", "element", "fixed", "attributes", "requireOne", "views", "suggest", "resolves", "enabled", "replaces", "within"]);
 const ATTRIBUTE_KEYS = new Set(["name", "label", "kind", "registers", "authorities", "values", "required", "ask"]);
 
 const plainValue = (/** @type {unknown} */ v) => typeof v === "string" && !/[<>&"]/.test(v);
@@ -52,54 +59,60 @@ const plainValue = (/** @type {unknown} */ v) => typeof v === "string" && !/[<>&
  * @param {any} a
  */
 export function actionProblem(a) {
-  if (!a || typeof a !== "object") return "Der Eintrag ist kein Objekt.";
-  if (typeof a.id !== "string" || !/^[a-z][\w-]*$/.test(a.id)) return "Die Kennung (id) fehlt oder enthält unzulässige Zeichen.";
+  if (!a || typeof a !== "object") return t("registry.notObject");
+  if (typeof a.id !== "string" || !/^[a-z][\w-]*$/.test(a.id)) return t("registry.id");
   // What loading adds, the reason of a refusal and the completed rules, is no key of the file.
   const unknown = Object.keys(a).find((k) => !ENTRY_KEYS.has(k) && k !== "refused" && k !== "fields");
-  if (unknown) return `Der Schlüssel „${unknown}“ ist unbekannt, erlaubt sind ${[...ENTRY_KEYS].join(", ")}.`;
-  if (typeof a.label !== "string" || !a.label.trim()) return "Die Bezeichnung (label) fehlt.";
-  if (typeof a.key !== "string" || !/^[a-z]$/.test(a.key)) return "Die Taste (key) muss ein einzelner Kleinbuchstabe sein.";
-  if (typeof a.element !== "string" || !NAME.test(a.element)) return "Der Elementname fehlt oder ist kein XML-Name.";
+  if (unknown) return t("registry.unknownKey", { key: unknown, allowed: [...ENTRY_KEYS].join(", ") });
+  if (typeof a.label !== "string" || !a.label.trim()) return t("registry.label");
+  if (typeof a.key !== "string" || !/^[a-z]$/.test(a.key)) return t("registry.key");
+  if (typeof a.element !== "string" || !NAME.test(a.element)) return t("registry.element");
   if (a.fixed !== undefined) {
-    if (!a.fixed || typeof a.fixed !== "object" || Array.isArray(a.fixed)) return "Die festen Werte (fixed) sind kein Objekt.";
+    if (!a.fixed || typeof a.fixed !== "object" || Array.isArray(a.fixed)) return t("registry.fixed");
     for (const [n, v] of Object.entries(a.fixed)) {
-      if (!NAME.test(n)) return `Der feste Wert ${n} hat keinen XML-Namen.`;
-      if (!plainValue(v) || !(/** @type {string} */ (v)).trim()) return `Der feste Wert von @${n} ist keine einfache Zeichenkette.`;
+      if (!NAME.test(n)) return t("registry.fixedName", { name: n });
+      if (!plainValue(v) || !(/** @type {string} */ (v)).trim()) return t("registry.fixedValue", { name: n });
     }
   }
-  if (a.attributes !== undefined && !Array.isArray(a.attributes)) return "Die Attributliste (attributes) ist keine Liste.";
+  if (a.attributes !== undefined && !Array.isArray(a.attributes)) return t("registry.attributes");
   const names = new Set();
   for (const attr of a.attributes ?? []) {
-    if (typeof attr?.name !== "string" || !NAME.test(attr.name)) return "Ein Attributname ist kein XML-Name.";
+    if (typeof attr?.name !== "string" || !NAME.test(attr.name)) return t("registry.attributeName");
     const extra = Object.keys(attr).find((k) => !ATTRIBUTE_KEYS.has(k));
-    if (extra) return `@${attr.name}: der Schlüssel „${extra}“ ist unbekannt, erlaubt sind ${[...ATTRIBUTE_KEYS].join(", ")}.`;
-    if (names.has(attr.name)) return `@${attr.name} steht zweimal in der Attributliste.`;
-    if (a.fixed && Object.hasOwn(a.fixed, attr.name)) return `@${attr.name} ist fest gesetzt und kann nicht zugleich bearbeitet werden.`;
+    if (extra) return t("registry.unknownAttributeKey", { name: attr.name, key: extra, allowed: [...ATTRIBUTE_KEYS].join(", ") });
+    if (names.has(attr.name)) return t("registry.attributeTwice", { name: attr.name });
+    if (a.fixed && Object.hasOwn(a.fixed, attr.name)) return t("registry.fixedEdited", { name: attr.name });
     names.add(attr.name);
-    if (attr.kind !== undefined && !KINDS.includes(attr.kind)) return `Die Art „${attr.kind}“ von @${attr.name} ist unbekannt, erlaubt sind ${KINDS.join(", ")}.`;
+    if (attr.kind !== undefined && !KINDS.includes(attr.kind)) return t("registry.kind", { kind: attr.kind, name: attr.name, allowed: KINDS.join(", ") });
     if (attr.values !== undefined && !(Array.isArray(attr.values) && attr.values.every((v) => plainValue(v) || (v && typeof v === "object" && plainValue(v.value) && (v.label === undefined || typeof v.label === "string") && (v.meaning === undefined || typeof v.meaning === "string"))))) {
-      return `Die Werte von @${attr.name} sind keine Liste einfacher Zeichenketten oder Objekte mit value, label und meaning.`;
+      return t("registry.values", { name: attr.name });
     }
-    if (attr.registers !== undefined && !(Array.isArray(attr.registers) && attr.registers.every((r) => typeof r === "string" && r))) return `Die Register von @${attr.name} sind keine Liste von Namen.`;
+    if (attr.registers !== undefined && !(Array.isArray(attr.registers) && attr.registers.every((r) => typeof r === "string" && r))) return t("registry.registers", { name: attr.name });
     if (attr.authorities !== undefined && !(attr.authorities && typeof attr.authorities === "object" && !Array.isArray(attr.authorities) && Object.values(attr.authorities).every((t) => typeof t === "string"))) {
-      return `Die Normdaten von @${attr.name} sind kein Objekt aus Name und Typ.`;
+      return t("registry.authorities", { name: attr.name });
     }
-    for (const flag of ["required", "ask"]) if (attr[flag] !== undefined && typeof attr[flag] !== "boolean") return `${flag} von @${attr.name} muss true oder false sein.`;
-    if (attr.label !== undefined && typeof attr.label !== "string") return `Die Bezeichnung von @${attr.name} ist keine Zeichenkette.`;
+    for (const flag of ["required", "ask"]) if (attr[flag] !== undefined && typeof attr[flag] !== "boolean") return t("registry.flag", { flag, name: attr.name });
+    if (attr.label !== undefined && typeof attr.label !== "string") return t("registry.attributeLabel", { name: attr.name });
   }
   if (a.requireOne !== undefined) {
     if (!Array.isArray(a.requireOne) || !a.requireOne.every((g) => Array.isArray(g) && g.length > 0 && g.every((n) => names.has(n)))) {
-      return "requireOne braucht Gruppen von Attributen, die in der Attributliste stehen.";
+      return t("registry.requireOne");
     }
   }
-  if (!Array.isArray(a.views) || !a.views.length || !a.views.every((v) => VIEWS.includes(v))) return "Die Ansichten (views) müssen xml, text oder beide sein.";
-  if (typeof a.enabled !== "boolean") return "Der Schalter (enabled) muss true oder false sein.";
-  if (a.suggest !== null && a.suggest !== undefined && !compiles(a.suggest, "u")) return "Das Vorschlagsmuster (suggest) ist kein gültiger regulärer Ausdruck.";
+  if (!Array.isArray(a.views) || !a.views.length || !a.views.every((v) => VIEWS.includes(v))) return t("registry.views");
+  if (typeof a.enabled !== "boolean") return t("registry.enabled");
+  if (a.within !== undefined && (typeof a.within !== "string" || !NAME.test(a.within))) return t("registry.within");
+  if (a.replaces !== undefined) {
+    if (!Array.isArray(a.replaces) || !a.replaces.length || !a.replaces.every((n) => typeof n === "string" && NAME.test(n))) return t("registry.replaces");
+    if (a.within === undefined) return t("registry.replacesWithin");
+    if (a.resolves || a.attributes?.length || a.fixed) return t("registry.replacesPlain");
+  }
+  if (a.suggest !== null && a.suggest !== undefined && !compiles(a.suggest, "u")) return t("registry.suggest");
   if (a.resolves) {
     const r = a.resolves;
-    if (typeof r.kind !== "string" || typeof r.label !== "string" || typeof r.marker !== "string") return "resolves braucht kind, label und marker.";
-    if (!compiles(r.marker, "")) return "Das Markermuster (marker) ist kein gültiger regulärer Ausdruck.";
-    if (!/\((?!\?)/.test(r.marker)) return "Das Markermuster braucht eine Gruppe für den Inhalt, der beim Auszeichnen bleibt.";
+    if (typeof r.kind !== "string" || typeof r.label !== "string" || typeof r.marker !== "string") return t("registry.resolves");
+    if (!compiles(r.marker, "")) return t("registry.marker");
+    if (!/\((?!\?)/.test(r.marker)) return t("registry.markerGroup");
   }
   return "";
 }
@@ -115,8 +128,9 @@ function compiles(pattern, flags) {
 }
 
 /** Whether two entries for the same element can match the same mark: no fixed attribute of one contradicts the other. @param {Action} a @param {Action} b */
-const overlap = (a, b) => Object.entries(a.fixed ?? {}).every(([n, v]) => !b.fixed || !Object.hasOwn(b.fixed, n) || b.fixed[n] === v);
-const weight = (/** @type {Action} */ a) => Object.keys(a.fixed ?? {}).length;
+const overlap = (a, b) => (!a.within || !b.within || a.within === b.within) && Object.entries(a.fixed ?? {}).every(([n, v]) => !b.fixed || !Object.hasOwn(b.fixed, n) || b.fixed[n] === v);
+/** How precisely an entry describes its marks: its fixed values, and its parent where it names one. @param {Action} a */
+const weight = (a) => Object.keys(a.fixed ?? {}).length + (a.within ? 1 : 0);
 
 /**
  * The attribute rules of an entry as editors read them, before the schema is
@@ -155,10 +169,10 @@ export function loadActions(json) {
   const accepted = [];
   return list.map((/** @type {any} */ a) => {
     let refused = actionProblem(a);
-    if (!refused && ids.has(a.id)) refused = `Die Kennung ${a.id} ist doppelt.`;
-    if (!refused && keys.has(a.key)) refused = `Die Taste ${a.key} ist schon vergeben.`;
+    if (!refused && ids.has(a.id)) refused = t("registry.idTwice", { id: a.id });
+    if (!refused && keys.has(a.key)) refused = t("registry.keyTaken", { key: a.key });
     const rival = refused ? null : accepted.find((b) => b.element === a.element && weight(b) === weight(a) && overlap(a, b) && overlap(b, a));
-    if (rival) refused = `Der Eintrag ${rival.id} beschreibt dieselben Auszeichnungen <${a.element}> gleich genau; feste Werte (fixed) müssen sie unterscheiden.`;
+    if (rival) refused = t("registry.rival", { id: rival.id, element: a.element });
     if (!refused) {
       ids.add(a.id);
       keys.add(a.key);
@@ -194,13 +208,13 @@ export function checkAgainstSchema(actions, schema) {
     if (a.refused || !reader) continue;
     for (const [n, v] of Object.entries(a.fixed ?? {})) {
       const reason = reader.field(a.element, n)?.check(v);
-      if (reason) a.refused = `Fester Wert: ${reason}`;
+      if (reason) a.refused = t("registry.fixedRefused", { reason });
     }
     for (const f of a.fields) {
       const s = /** @type {import("./schema.js").Field} */ (reader.field(a.element, f.name));
       const rule = /** @type {ActionAttribute} */ ((a.attributes ?? []).find((x) => x.name === f.name));
       if (rule.kind && !COMPATIBLE[s.kind].includes(rule.kind)) {
-        a.refused ||= `@${f.name} ist im Schema ${KIND_NAMES[s.kind]}, die Aktion behandelt es als ${KIND_NAMES[rule.kind]}.`;
+        a.refused ||= t("registry.kindConflict", { name: f.name, schema: kindName(s.kind), action: kindName(rule.kind) });
         continue;
       }
       f.kind = rule.kind ?? (rule.registers || rule.authorities ? "reference" : rule.values ? "list" : s.kind);
@@ -213,28 +227,32 @@ export function checkAgainstSchema(actions, schema) {
         const meaning = new Map(s.values.map((v) => [v.value, v.meaning]));
         for (const v of f.values) v.meaning ||= meaning.get(v.value) ?? "";
         const refused = f.values.map((v) => s.check(v.value)).find(Boolean);
-        if (refused) a.refused ||= `Werte der Aktion: ${refused}`;
+        if (refused) a.refused ||= t("registry.valuesRefused", { reason: refused });
       }
     }
   }
   return actions;
 }
 
-/** The kinds in the words of the interface. */
-export const KIND_NAMES = { text: "Text", list: "eine Werteliste", reference: "ein Verweis", date: "ein Datum", number: "eine Zahl" };
+/** A kind of value in the words of the interface. @param {string} kind */
+export const kindName = (kind) => t(`kind.${kind}`);
 
 /**
  * The entry a mark belongs to: of the loaded entries for its element whose
- * fixed values it carries, the one with the most fixed values. Entries that
- * were refused do not count.
+ * fixed values it carries and whose parent, where it names one, is the
+ * parent of the mark, the most precise one. Entries that were refused do not
+ * count. Without a parent, as where a caller does not know it, the parent of
+ * an entry is not asked.
  * @template {Action & { refused?: string }} A
  * @param {A[]} actions @param {string} element @param {Record<string, string>} attrs the values of the mark
+ * @param {string} [parent] the element the mark stands in
  * @returns {A | undefined}
  */
-export function entryFor(actions, element, attrs) {
+export function entryFor(actions, element, attrs, parent = undefined) {
   let best;
   for (const a of actions) {
     if (a.refused || a.element !== element) continue;
+    if (a.within && parent !== undefined && a.within !== parent) continue;
     if (!Object.entries(a.fixed ?? {}).every(([n, v]) => attrs[n] === v)) continue;
     if (!best || weight(a) > weight(best)) best = a;
   }
@@ -319,10 +337,10 @@ export function suggests(a, text) {
   return !!a.suggest && new RegExp(a.suggest, "u").test(text.trim());
 }
 
-/** Why an attribute value cannot be written, in German, or "". @param {string} name @param {string} value */
+/** Why an attribute value cannot be written, in the language of the interface, or "". @param {string} name @param {string} value */
 function valueProblem(name, value) {
   const bad = forbiddenCharacter(value);
-  return bad ? `@${name} enthält das in XML unzulässige Zeichen ${bad}` : "";
+  return bad ? t("registry.badCharacter", { name, character: bad }) : "";
 }
 
 /**
@@ -382,7 +400,7 @@ export function withAttributes(tag, changes) {
     const problem = value === null ? "" : valueProblem(name, value);
     if (problem) return { tag: null, reason: problem };
     const { attribute, reason } = readAttribute(out, 0, name);
-    if (reason) return { tag: null, reason: "Der Tag der Auszeichnung lässt sich nicht lesen" };
+    if (reason) return { tag: null, reason: t("registry.tagUnreadable") };
     if (attribute && value !== null && decodeValue(out.slice(attribute.valueFrom, attribute.valueTo)) === value) continue;
     const { change } = attributeChange(out, 0, name, value === null ? null : (quote) => escapeAttribute(value, quote));
     if (change) out = out.slice(0, change.from) + change.insert + out.slice(change.to);
@@ -410,21 +428,6 @@ export function elementSuggestions(actions, structural) {
 }
 
 /**
- * Element suggestions from a project schema: every element it defines with
- * every attribute it allows, and the values of a closed or suggested list.
- * @param {ReturnType<typeof import("./schema.js").schemaReader>} reader
- */
-export function schemaSuggestions(reader) {
-  return reader.elementNames().map((name) => ({
-    name,
-    attributes: (reader.attributeNames(name) ?? []).map((n) => {
-      const values = reader.field(name, n)?.values.map((v) => v.value) ?? [];
-      return values.length ? { name: n, values } : n;
-    }),
-  }));
-}
-
-/**
  * The registry as written to disk: two-space JSON with a final line break,
  * in the line ending the file had, without the load-time fields. Loading and
  * writing an unchanged registry yields the same bytes.
@@ -434,4 +437,32 @@ export function serializeRegistry(comment, actions, lineBreak = "\n") {
   const plain = actions.map(({ refused, fields, ...a }) => a);
   const json = JSON.stringify(comment === undefined ? { actions: plain } : { $comment: comment, actions: plain }, null, 2);
   return `${json}\n`.replace(/\n/g, lineBreak);
+}
+
+/**
+ * An entry for an element the registry does not describe, chosen from the
+ * schema: it writes the element alone and edits the named attributes with
+ * the rules the schema gives them. It is never part of the registry.
+ * @param {ReturnType<typeof import("./schema.js").schemaReader>} reader
+ * @param {string} element @param {string[]} [names] the attributes it edits
+ * @returns {LoadedAction & { other: true }}
+ */
+export function otherEntry(reader, element, names = []) {
+  const fields = names.map((name) => {
+    const s = reader.field(element, name);
+    return {
+      name,
+      label: name,
+      kind: s?.kind ?? "text",
+      several: s?.several ?? false,
+      closed: s?.closed ?? false,
+      values: (s?.values ?? []).map((v) => ({ value: v.value, label: v.value, meaning: v.meaning })),
+      description: s?.description ?? "",
+      required: false,
+      ask: false,
+      registers: [],
+      authorities: {},
+    };
+  });
+  return { id: "", label: `<${element}>`, key: "", element, attributes: names.map((name) => ({ name })), views: ["xml", "text"], enabled: true, refused: "", fields, other: true };
 }

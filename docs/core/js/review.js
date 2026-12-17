@@ -1,11 +1,12 @@
-// Review of outside proposals (ADR-016): loading a proposal file for the open
+// Review of outside proposals: loading a proposal file for the open
 // document, the card of a proposal with its basis and doubt, and the
 // decisions accept, change and reject. Each decision goes into a review log
 // the person can save beside the proposal file; the proposals themselves live
 // in the editor state (js/proposals.js).
 
 import { dropProposal, proposalField, readProposals, setProposals } from "./proposals.js";
-import { $ } from "./ui.js";
+import { $, placeAt } from "./ui.js";
+import { t } from "./labels.js";
 
 /**
  * @typedef {import("./proposals.js").Proposal} Proposal
@@ -52,7 +53,7 @@ export function createReview({ editor, documentId, actions, lineBreak, describe,
     try {
       json = JSON.parse(await file.text());
     } catch {
-      report("error", `${file.name} ist keine lesbare JSON-Datei.`);
+      report("error", t("proposals.notJson", { file: file.name }));
       return;
     }
     try {
@@ -62,10 +63,10 @@ export function createReview({ editor, documentId, actions, lineBreak, describe,
       log = [];
       known = new Set(read.placed.map((p) => p.id));
       $("proposals-log").hidden = true;
-      const notes = [read.placed.length === 1 ? "1 Vorschlag geladen" : `${read.placed.length} Vorschläge geladen`];
-      if (read.stale.length) notes.push(`${read.stale.length} nicht mehr an ihrer Stelle und ausgelassen`);
-      if (read.refused.length) notes.push(`${read.refused.length} abgewiesen, etwa ${read.refused[0].id}: ${read.refused[0].why}`);
-      report(read.placed.length ? "ok" : "error", `${notes.join(", ")}. F8 führt durch die Vorschläge und offenen Stellen.`);
+      const notes = [t("proposals.loaded", { count: read.placed.length })];
+      if (read.stale.length) notes.push(t("proposals.stale", { count: read.stale.length }));
+      if (read.refused.length) notes.push(t("proposals.refused", { count: read.refused.length, id: read.refused[0].id, reason: read.refused[0].why }));
+      report(read.placed.length ? "ok" : "error", t("proposals.loadedNote", { notes: notes.join(", ") }));
       onDecided();
     } catch (err) {
       report("error", err instanceof Error ? err.message : String(err));
@@ -78,7 +79,7 @@ export function createReview({ editor, documentId, actions, lineBreak, describe,
     const facts = await describe(p);
     if (asked !== generation) return;
     shown = p;
-    $("proposal-card-label").textContent = `KI-Vorschlag, ungeprüft${loaded.producer ? ` (${loaded.producer})` : ""}`;
+    $("proposal-card-label").textContent = loaded.producer ? t("proposal.uncheckedBy", { producer: loaded.producer }) : t("proposal.unchecked");
     $("proposal-card-title").textContent = facts.title;
     $("proposal-card-detail").textContent = facts.detail;
     $("proposal-card-detail").toggleAttribute("data-unlinked", facts.unlinked);
@@ -101,7 +102,7 @@ export function createReview({ editor, documentId, actions, lineBreak, describe,
       }),
     );
     list.hidden = !p.basis.length;
-    $("proposal-card-doubt").textContent = p.doubt ? `Zweifel: ${p.doubt}` : "";
+    $("proposal-card-doubt").textContent = p.doubt ? t("proposal.doubt", { doubt: p.doubt }) : "";
     $("proposal-card-doubt").hidden = !p.doubt;
     card.hidden = false;
     const at = editor.coordsAt(p.from);
@@ -109,10 +110,7 @@ export function createReview({ editor, documentId, actions, lineBreak, describe,
       card.hidden = true;
       return;
     }
-    const width = card.offsetWidth || 300;
-    card.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - width - 8))}px`;
-    const below = at.bottom + 8;
-    card.style.top = `${below + card.offsetHeight < window.innerHeight - 8 ? below : Math.max(8, at.top - card.offsetHeight - 8)}px`;
+    placeAt(card, at, 300, 8);
     if (withFocus) $("proposal-accept").focus();
   }
 
@@ -128,7 +126,7 @@ export function createReview({ editor, documentId, actions, lineBreak, describe,
     const p = shown && byId(shown.id);
     if (!p) {
       close(true);
-      report("", "Der Vorschlag ist durch eine Bearbeitung entfallen.");
+      report("", t("proposal.gone"));
     }
     return p;
   }
@@ -196,7 +194,7 @@ export function createReview({ editor, documentId, actions, lineBreak, describe,
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${loaded.document || "dokument"}.pruefung.json`;
+    a.download = t("proposals.logName", { name: loaded.document || t("proposals.logUnnamed") });
     a.click();
     // Revoked later, since some browsers read the URL after the click returns.
     setTimeout(() => URL.revokeObjectURL(url), 10000);

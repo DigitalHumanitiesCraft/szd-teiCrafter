@@ -1,44 +1,51 @@
-// The working state of a document (ADR-006, ADR-008, ADR-011): from not
+// The working state of a document: from not
 // well-formed through open spots and validation to accepted. Pure functions on
 // text, so the document list tool and the browser check can use them as well.
 
 import { decodeValue, escapeAttribute, escapeText, forbiddenCharacter } from "./lib/escape.js";
 import { attributeChange, readAttribute, readTag, scan } from "./lib/xmlscan.js";
+import { t } from "./labels.js";
 
 const TEI_NS = "http://www.tei-c.org/ns/1.0";
 
 /**
- * @typedef {{ key: string, label: string, find: (text: string) => { from: number, to: number }[], action?: string }} Detector
+ * @typedef {{ key: string, label: string, find: (text: string) => { from: number, to: number }[], action?: string, header?: boolean }} Detector
  * A kind of open editorial work: `find` returns its ranges in a text, and
  * `action` names the menu action that resolves it, absent while the edition
- * has no rule for it yet.
+ * has no rule for it yet. `header` lets it search the header as well, as the
+ * placeholders of a template do.
  */
 
 /**
  * Comments, CDATA sections, processing instructions and the document type
  * declaration with its internal subset, which hold no markup of the
- * transcription; an unterminated one runs to the end of the text.
+ * transcription; an unterminated one runs to the end of the text. Inside the
+ * subset a literal, a comment or a processing instruction is read whole, so
+ * a "]>" in one of them does not end it.
  * @param {string} text
  */
 function nonMarkup(text) {
-  return [...text.matchAll(/<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)|<!DOCTYPE(?:"[^"]*"|'[^']*'|[^[>"'])*(?:\[[\s\S]*?(?:\]\s*>|$)|>|$)/g)].map((m) => ({
+  return [...text.matchAll(/<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)|<!DOCTYPE(?:"[^"]*"|'[^']*'|[^[>"'])*(?:\[(?:"[^"]*"|'[^']*'|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|[^\]"'<]|["'<])*?(?:\]\s*>|$)|>|$)/g)].map((m) => ({
     from: m.index ?? 0,
     to: (m.index ?? 0) + m[0].length,
   }));
 }
 
 /**
- * Ranges of a text that hold no transcription: the header and whatever holds
- * no markup. Open work is looked for outside them.
+ * Ranges of a text that hold no transcription: the header, the standOff with
+ * its lists of persons and places, whose names are the entries of a register
+ * and no marks, and whatever holds no markup. Open work is looked for outside
+ * them.
  * @param {string} text
  */
 function quietRanges(text) {
   const ranges = nonMarkup(text);
   const markup = blank(text, ranges);
-  const header = /<teiHeader(?=[\s>])/.exec(markup);
-  if (header) {
-    const end = markup.indexOf("</teiHeader>", header.index);
-    ranges.push({ from: header.index, to: end < 0 ? text.length : end + "</teiHeader>".length });
+  for (const name of ["teiHeader", "standOff"]) {
+    for (const start of markup.matchAll(new RegExp(`<${name}(?=[\\s>])`, "g"))) {
+      const end = markup.indexOf(`</${name}>`, start.index);
+      ranges.push({ from: start.index, to: end < 0 ? text.length : end + name.length + 3 });
+    }
   }
   return ranges;
 }
@@ -62,7 +69,7 @@ function blank(text, ranges) {
 
 /**
  * Open editorial work: what the detectors find in the transcription, outside
- * header, comments, CDATA, processing instructions and the document type
+ * header (unless a detector asks for it), comments, CDATA, processing instructions and the document type
  * declaration, in document order.
  * @param {string} text @param {Detector[]} detectors
  * @param {(detector: Detector) => void} [onStep] told each detector before it runs
@@ -70,10 +77,11 @@ function blank(text, ranges) {
  */
 export function openSpots(text, detectors, onStep) {
   const searched = blank(text, quietRanges(text));
+  const withHeader = detectors.some((d) => d.header) ? blank(text, nonMarkup(text)) : "";
   const spots = [];
   for (const d of detectors) {
     onStep?.(d);
-    for (const r of d.find(searched)) spots.push({ from: r.from, to: r.to, key: d.key });
+    for (const r of d.find(d.header ? withHeader : searched)) spots.push({ from: r.from, to: r.to, key: d.key });
   }
   return spots.sort((a, b) => a.from - b.from || b.to - a.to);
 }
@@ -101,22 +109,22 @@ export const matchesOf = (pattern) => (text) => [...text.matchAll(pattern)].map(
 export function workingState({ wellFormed, valid, open, status, recorded = "", changedSinceAcceptance, withdrawalBlocked = false }) {
   // A file whose withdrawal cannot be written is saved as accepted, so it is shown so.
   if (status === "approved" && (wellFormed === true || withdrawalBlocked)) {
-    if (!changedSinceAcceptance) return { state: "approved", label: "Abgenommen", detail: "" };
-    return { state: "changed", label: "Abgenommen", detail: withdrawalBlocked ? "seither geändert, die Rücknahme lässt sich nicht schreiben" : "seither geändert" };
+    if (!changedSinceAcceptance) return { state: "approved", label: t("state.approved"), detail: "" };
+    return { state: "changed", label: t("state.approved"), detail: withdrawalBlocked ? t("state.changedBlocked") : t("state.changed") };
   }
-  if (wellFormed === "checking") return { state: "checking", label: recorded === "approved" ? "Abgenommen" : "In Bearbeitung", detail: "Wohlgeformtheit wird geprüft" };
-  if (wellFormed === null) return { state: "draft", label: "In Bearbeitung", detail: "Wohlgeformtheit nicht geprüft" };
-  if (!wellFormed) return { state: "error", label: "In Bearbeitung", detail: "nicht wohlgeformt" };
-  if (open === "checking") return { state: "checking", label: "In Bearbeitung", detail: "offene Stellen werden geprüft" };
-  if (open === null) return { state: "draft", label: "In Bearbeitung", detail: "offene Stellen nicht geprüft" };
-  if (open) return { state: "draft", label: "In Bearbeitung", detail: open === 1 ? "1 offene Stelle" : `${open} offene Stellen` };
-  if (!valid) return { state: "draft", label: "In Bearbeitung", detail: "noch nicht validiert" };
-  return { state: "ready", label: "Bereit zur Abnahme", detail: "" };
+  if (wellFormed === "checking") return { state: "checking", label: recorded === "approved" ? t("state.approved") : t("state.draft"), detail: t("state.checkingWellFormed") };
+  if (wellFormed === null) return { state: "draft", label: t("state.draft"), detail: t("state.wellFormedUnchecked") };
+  if (!wellFormed) return { state: "error", label: t("state.draft"), detail: t("state.notWellFormed") };
+  if (open === "checking") return { state: "checking", label: t("state.draft"), detail: t("state.checkingSpots") };
+  if (open === null) return { state: "draft", label: t("state.draft"), detail: t("state.spotsUnchecked") };
+  if (open) return { state: "draft", label: t("state.draft"), detail: t("state.open", { count: open }) };
+  if (!valid) return { state: "draft", label: t("state.draft"), detail: t("state.notValidated") };
+  return { state: "ready", label: t("state.ready"), detail: "" };
 }
 
 /**
  * @typedef {{ edits: { from: number, to: number, insert: string }[], reason: string }} Edits
- * Point changes to the same starting text, or none and a German reason why
+ * Point changes to the same starting text, or none and a reason why
  * the place to write could not be determined. No edits and no reason means
  * that there is nothing to write.
  */
@@ -129,14 +137,14 @@ export function workingState({ wellFormed, valid, open, status, recorded = "", c
 export function unreadable(text, at) {
   let line = 1;
   for (let i = text.indexOf("\n"); i >= 0 && i < at; i = text.indexOf("\n", i + 1)) line++;
-  return `Der Text lässt sich ab Zeile ${line} nicht eindeutig lesen`;
+  return t("state.unreadable", { line });
 }
 
 /** The first forbidden XML 1.0 character in any of `values`, as a refusal reason, or "". @param {string[]} values */
 function forbiddenReason(values) {
   for (const v of values) {
     const bad = forbiddenCharacter(v);
-    if (bad) return `Der Eintrag enthält das in XML 1.0 nicht erlaubte Zeichen ${bad}`;
+    if (bad) return t("state.badCharacter", { character: bad });
   }
   return "";
 }
@@ -285,10 +293,10 @@ function findHeaderRevision(source) {
  */
 function changePlace(s) {
   const { header, desc, inside, reason, at } = findHeaderRevision(s);
-  if (!header) return { reason: reason || "Das Dokument hat keinen teiHeader, in dem der Eintrag stehen könnte" };
+  if (!header) return { reason: reason || t("state.noHeader") };
   const headerEnd = header.end;
   if (!headerEnd) return { reason: reason || unreadable(s.text, at >= 0 ? at : header.start.from) };
-  if (headerEnd.kind !== "end") return { reason: "Der teiHeader ist leer geschrieben, daher hat der Eintrag keinen Platz" };
+  if (headerEnd.kind !== "end") return { reason: t("state.emptyHeader") };
   if (desc && !desc.end) return { reason: reason || unreadable(s.text, at >= 0 ? at : desc.start.from) };
   const host = desc ?? header;
   const prefix = host.defaultNs === TEI_NS ? "" : host.prefix ? `${host.prefix}:` : "";
@@ -387,14 +395,14 @@ export function scannedFacts(text) {
  *   stored status the edits must leave
  */
 export function writeProblem(facts, { wasWellFormed, pointers = [], status }) {
-  if (wasWellFormed && !facts.wellFormed) return "der Text wäre danach nicht mehr wohlgeformt";
+  if (wasWellFormed && !facts.wellFormed) return t("state.wouldBreak");
   // The scanner counts only up to the first construct it cannot read, so a pointer needs the parser.
-  if (pointers.length && !facts.wellFormed) return "der Text ist nicht wohlgeformt, daher lässt sich der Verweis nicht prüfen";
+  if (pointers.length && !facts.wellFormed) return t("state.pointerUnchecked");
   for (const id of pointers) {
     const n = facts.ids.get(id) ?? 0;
-    if (n !== 1) return `die Kennung ${id}, auf die der Eintrag verweist, steht ${n ? `${n}-mal` : "nicht"} als xml:id im Dokument`;
+    if (n !== 1) return n ? t("state.idTimes", { id, n }) : t("state.idMissing", { id });
   }
-  if (status !== undefined && facts.status !== status) return `revisionDesc/@status lautet danach „${facts.status}“ statt „${status}“`;
+  if (status !== undefined && facts.status !== status) return t("state.statusAfter", { found: facts.status, expected: status });
   return "";
 }
 

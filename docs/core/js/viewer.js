@@ -1,7 +1,9 @@
 // Thin wrapper around the vendored OpenSeadragon, one page at a time. The
 // viewer's own button set is off; the application toolbar drives it.
+import { t } from "./labels.js";
 
-/** @typedef {import("./iiif.js").Page} Page */
+
+/** @typedef {{ label: string, tileSource: string | object | null }} Page a page without an image has no tile source */
 
 /**
  * @param {HTMLElement} element
@@ -25,6 +27,16 @@ export function createViewer(element, onPage) {
     crossOriginPolicy: "Anonymous",
   });
 
+  // A page without an image shows nothing: the drawer keeps its last frame
+  // after a close, so the viewer is hidden until the next image opens, and an
+  // image that fails to open leaves no earlier page standing in its place.
+  const blank = () => {
+    viewer.close();
+    element.dataset.blank = "";
+  };
+  viewer.addHandler("open", () => delete element.dataset.blank);
+  viewer.addHandler("open-failed", blank);
+
   // When the pane width changes (split dragged, window resized), fit the page
   // again; height changes alone keep the user's zoom.
   let lastWidth = element.clientWidth;
@@ -47,7 +59,7 @@ export function createViewer(element, onPage) {
     clear() {
       pages = [];
       current = -1;
-      viewer.close();
+      blank();
     },
     /** @param {number} index */
     show(index) {
@@ -55,8 +67,15 @@ export function createViewer(element, onPage) {
       const target = Math.min(Math.max(index, 0), pages.length - 1);
       if (target === current) return;
       current = target;
-      viewer.open(pages[target].tileSource);
+      // A page without an image stays a page: the buttons and the caret reach it, and the viewer shows nothing.
+      if (pages[target].tileSource) viewer.open(pages[target].tileSource);
+      else blank();
       onPage(target, pages.length);
+    },
+    /** Opens the image of the current page again, after it failed. */
+    reopen() {
+      const page = pages[current];
+      if (page?.tileSource) viewer.open(page.tileSource);
     },
     get index() {
       return current;
@@ -73,9 +92,13 @@ export function createViewer(element, onPage) {
     fit() {
       viewer.viewport.goHome();
     },
+    /** @param {() => void} handler called when an image has opened */
+    onOpen(handler) {
+      viewer.addHandler("open", handler);
+    },
     /** @param {(message: string) => void} handler */
     onError(handler) {
-      viewer.addHandler("open-failed", (/** @type {any} */ e) => handler(String(e.message ?? "Bild konnte nicht geöffnet werden.")));
+      viewer.addHandler("open-failed", (/** @type {any} */ e) => handler(String(e.message ?? t("facsimile.notOpened"))));
     },
   };
 }

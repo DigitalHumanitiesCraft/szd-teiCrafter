@@ -8,7 +8,10 @@ import { asks, tags, wrapChanges } from "./actions.js";
 import { scan, textProblem } from "./lib/xmlscan.js";
 import { unreadable } from "./state.js";
 import { drawnQuote } from "./textview.js";
-import { $, icon } from "./ui.js";
+import { explanation, WORDS } from "./explain.js";
+import { PARTS } from "./parts.js";
+import { $, icon, placeAt } from "./ui.js";
+import { t } from "./labels.js";
 
 /**
  * Why a selection cannot be annotated: "empty" for white space only, "markup"
@@ -33,6 +36,7 @@ function insideReference(text, pos) {
   return /&[#\w]*$/.test(text.slice(Math.max(0, pos - 4000), pos)) && /^[#\w]*;/.test(text.slice(pos, pos + 40));
 }
 
+
 /**
  * @typedef {{ ok: true, suggested: string | null, kept: Record<string, [number, number]> } | { ok: false, reason: string }} Matched
  *   The action the patterns suggest for a selection and, per action with a
@@ -50,6 +54,9 @@ function insideReference(text, pos) {
  *   lineBreak?: string,
  *   match: (text: string, actions: import("./actions.js").LoadedAction[]) => Promise<Matched>,
  *   spotAction?: () => string | null,
+ *   onOther?: (sel: { from: number, to: number, text: string }) => void,
+ *   parts?: { at: (from: number, to: number) => { fits: boolean, restore: boolean }, onPart: (action: import("./actions.js").LoadedAction) => void, onRestore: () => void },
+ *   onShow?: () => void,
  * }} options `onDialog` opens the annotation dialog of an action, `onNext` selects
  * the next open spot, `report` names a refusal in a calm tone, `markupNote`
  * says in the words of the current view why a selection with markup cannot
@@ -57,15 +64,50 @@ function insideReference(text, pos) {
  * may span, so a name broken across lines becomes one element, `match` asks
  * what the patterns of the actions say about a selection, which runs off the
  * main thread under a time limit and may end without a result, `spotAction`
- * names the action of the open spot the selection is, known at once
+ * names the action of the open spot the selection is, known at once,
+ * `onOther` opens the choice of an element outside the registry, offered as
+ * the last entry when given, `parts` says whether the selection is a whole
+ * paragraph a part may replace or lies in a part, and writes or restores one;
+ * the parts of the registry form a group of their own after the passages,
+ * shown only while it applies; `onShow` is called whenever the menu appears
  */
-export function createActionMenu({ editor, onDialog, onNext, report, markupNote, lineBreak, match, spotAction = () => null }) {
+export function createActionMenu({ editor, onDialog, onNext, report, markupNote, lineBreak, match, spotAction = () => null, onOther, parts, onShow = () => {} }) {
   const menu = $("actions");
   const box = $("actions-items");
   /** @type {import("./actions.js").LoadedAction[]} */
   let actions = [];
   /** @type {HTMLButtonElement[]} */
   let items = [];
+  /** The last entry, an element of the schema outside the registry, where the editor offers one. */
+  const other = onOther ? Object.assign(document.createElement("button"), { type: "button", textContent: t("menu.other") }) : null;
+  if (other) {
+    other.setAttribute("role", "menuitem");
+    other.dataset.other = "";
+    other.dataset.tip = t("menu.otherTip");
+  }
+  /** The parts of the registry, with the entry that turns a part back into its paragraph. @type {HTMLButtonElement[]} */
+  let partItems = [];
+  const restore = Object.assign(document.createElement("button"), { type: "button", textContent: PARTS.restore, hidden: true });
+  restore.setAttribute("role", "menuitem");
+  restore.dataset.restore = "";
+  restore.dataset.tip = PARTS.restoreTip;
+  const partGroup = Object.assign(document.createElement("span"), { className: "actions-group", hidden: true });
+  partGroup.setAttribute("role", "group");
+  partGroup.setAttribute("aria-label", PARTS.group);
+  /** Every entry in the order of the arrow keys. */
+  const entries = () => [...items, ...partItems, restore, ...(other ? [other] : [])].filter((b) => !b.hidden);
+  /** The entry the keyboard starts on, or the menu itself where every entry is disabled. */
+  const firstEnabled = () => entries().find((b) => !b.disabled) ?? menu;
+  /** How the suggestion comes about, shown while an entry is suggested; Tab reaches it, the arrow keys pass it. */
+  const why = explanation(WORDS.suggestion.topic, WORDS.suggestion.text);
+  const draw = () => {
+    partGroup.replaceChildren(...partItems, restore);
+    box.replaceChildren(...items, partGroup, ...(other ? [other] : []), why);
+    marked();
+  };
+  const marked = () => {
+    why.hidden = !items.some((b) => b.hasAttribute("data-suggested"));
+  };
 
   /**
    * Whether the letter of an action works now: a letter reaches the menu only
@@ -93,18 +135,20 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
    */
   function setActions(list) {
     actions = list;
-    items = list.map((a) => {
+    const button = (/** @type {import("./actions.js").LoadedAction} */ a) => {
       const b = Object.assign(document.createElement("button"), { type: "button" });
       b.setAttribute("role", "menuitem");
       b.dataset.action = a.id;
       b.dataset.key = a.key;
       if (a.icon) b.append(icon(a.icon));
       b.append(a.label);
-      b.dataset.tip = `${a.label}\nTaste ${a.key.toUpperCase()}, wenn das Menü den Fokus hat (Strg+.)`;
+      b.dataset.tip = `${a.label}\n${t("menu.keyTip", { key: a.key.toUpperCase() })}`;
       return b;
-    });
-    box.replaceChildren(...items);
-    $("actions-empty").hidden = items.length > 0;
+    };
+    items = list.filter((a) => !a.replaces).map(button);
+    partItems = parts ? list.filter((a) => a.replaces).map(button) : [];
+    draw();
+    $("actions-empty").hidden = entries().length > 0;
     showLetters();
   }
 
@@ -120,8 +164,9 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
     for (const b of items) b.toggleAttribute("data-suggested", b === first);
     if (order.some((b, i) => b !== items[i])) {
       items = order;
-      box.replaceChildren(...items);
+      draw();
     }
+    marked();
   }
 
   /** The refusal for the current selection in the words of the view, "empty" or "". */
@@ -129,7 +174,7 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
     const { from, to } = editor.selection();
     const problem = selectionProblem(editor.docText(), from, to, lineBreak ?? "");
     if (problem === "markup") return markupNote();
-    if (problem && problem !== "empty") return `${problem}, daher lässt sich hier nichts auszeichnen. Bitte in der XML-Ansicht prüfen.`;
+    if (problem && problem !== "empty") return t("menu.cannotMark", { problem });
     return problem;
   }
 
@@ -154,33 +199,42 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
   /** Whether an action waits for its pattern, so a second key does not run another. */
   let running = false;
 
+  /** Places the menu at the start of the selection; false, with the menu hidden, where that start is out of view. */
   function position() {
     const at = editor.selectionCoords();
     if (!at) {
       menu.hidden = true;
-      return;
+      return false;
     }
-    const width = menu.offsetWidth || 320;
-    menu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - width - 8))}px`;
-    // Below the selected line, or above it when there is no room below.
-    const below = at.bottom + 6;
-    menu.style.top = `${below + menu.offsetHeight < window.innerHeight - 8 ? below : Math.max(8, at.top - menu.offsetHeight - 6)}px`;
+    placeAt(menu, at, 320, 6);
+    return true;
   }
 
   /**
    * @param {boolean} withFocus true when opened from the keyboard
    * @param {string} [note] for open work without an action: what the menu
-   *   says instead of suggesting one, and the focus rests on the menu itself
+   *   says instead of suggesting one, and the focus rests on the menu itself,
+   *   so Enter applies nothing
    */
   function open(withFocus, note = "") {
     // A late pointer event must not reopen a menu the keyboard is working in,
     // which would drop its note and suggestion.
     if (!withFocus && !menu.hidden && menu.contains(document.activeElement)) return true;
-    const problem = refusal();
+    const { from: selFrom, to: selTo } = editor.selection();
+    const place = parts && (partItems.length || restore) ? parts.at(selFrom, selTo) : { fits: false, restore: false };
+    for (const b of partItems) b.hidden = !place.fits;
+    restore.hidden = !place.restore;
+    partGroup.hidden = !place.fits && !place.restore;
+    // A whole paragraph may hold marks and breaks a passage may not, and a part
+    // is restored from the caret; the parts stay offered and only the passages follow the rule for marks.
+    const passages = refusal();
+    const problem = place.fits || place.restore ? "" : passages;
     // A pointer selection across markup is ordinary while reading; the menu
     // stays closed without a message, which only an explicit request gets.
     if (problem === "empty" || (problem && !withFocus)) {
       if (!menu.contains(document.activeElement)) menu.hidden = true;
+      // A selection over several cells is no slip while reading but an attempt to mark a passage, so its reason is said at once.
+      if (problem === t("textview.cellSelection")) report(problem);
       return !!problem;
     }
     if (problem) report(problem);
@@ -188,48 +242,80 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
     // disabled, so the action letter typed next lands there instead of
     // replacing the selected text.
     if (problem) note = problem;
-    for (const b of items) b.disabled = !!problem;
+    for (const b of entries()) b.disabled = !!problem;
+    // Where a part applies, the passages follow the rule for marks as before.
+    if (place.fits || place.restore) for (const b of items) b.disabled = !!passages;
     // The marked text is quoted in the menu, so the judgement is made on what is
     // actually selected even where the menu covers part of the line.
     const { from, to, text } = editor.selection();
-    const matched = note ? null : ask(text);
+    const matched = note || !text.trim() ? null : ask(text);
     const mine = ++opening;
     enterWaits = false;
     // The text view quotes what it draws, without markers; the XML view the source.
     const quoted = drawnQuote(editor.state, from, to) ?? text;
-    $("actions-quote").textContent = `„${quoted.length > 90 ? `${quoted.slice(0, 87)}…` : quoted}“`;
+    $("actions-quote").textContent = t("common.quoted", { text: quoted.length > 90 ? `${quoted.slice(0, 87)}…` : quoted });
     $("actions-note").textContent = note;
     $("actions-note").hidden = !note;
     // An open spot names its action at once; else the patterns answer, usually within moments.
     const known = note ? null : spotAction();
     suggest(known);
     menu.hidden = false;
-    position();
-    // Without a suggestion Enter must not apply an arbitrary action, so the
-    // menu itself takes the focus; the arrow keys still reach every item. That
-    // also holds until the patterns have answered.
-    if (withFocus) /** @type {HTMLElement} */ ((known && items[0]) || menu).focus();
-    showLetters();
+    onShow();
+    // While the patterns have not answered, Enter must not apply an action
+    // they may not suggest, so the menu itself takes the focus and the answer
+    // moves it; a note keeps it there; else the keyboard starts on the first
+    // entry it can use.
+    const focus = () => {
+      if (withFocus) /** @type {HTMLElement} */ ((known && items[0]) || (matched || note ? menu : firstEnabled())).focus();
+      showLetters();
+    };
+    if (position()) focus();
+    else if (withFocus) {
+      // A request from the keyboard for a selection whose start is scrolled
+      // out, as on a narrow screen, brings that start into view, and the menu
+      // follows once the editor has scrolled.
+      editor.revealSelection();
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (mine !== opening) return;
+          menu.hidden = false;
+          onShow();
+          if (position()) {
+            focus();
+            // An answer of the patterns that came while the menu was hidden is shown now.
+            if (matched?.answer) show(matched.answer);
+          } else report(t("menu.outOfView"));
+        }),
+      );
+    }
     /** @param {Matched} answer */
     const show = (answer) => {
       if (mine !== opening || menu.hidden || editor.selection().text !== text) return;
       if (!answer.ok) {
-        $("actions-note").textContent = `Kein Vorschlag: ${answer.reason}`;
+        $("actions-note").textContent = t("menu.noSuggestion", { reason: answer.reason });
         $("actions-note").hidden = false;
         position();
+        if (withFocus && document.activeElement === menu && !enterWaits) firstEnabled().focus();
         return;
       }
       // What the open spot named stays; a late answer moves nothing under the pointer or the focus.
       if (known) return;
       const settled = !menu.matches(":hover") && !items.includes(/** @type {any} */ (document.activeElement));
       if (settled) suggest(answer.suggested);
-      else for (const b of items) b.toggleAttribute("data-suggested", b.dataset.action === answer.suggested);
+      else {
+        for (const b of items) b.toggleAttribute("data-suggested", b.dataset.action === answer.suggested);
+        marked();
+      }
       if (!withFocus || document.activeElement !== menu) return;
       // Without a suggestion the focus stays on the menu, so an Enter pressed before the answer applies nothing.
       const target = items.find((b) => b.dataset.action === answer.suggested);
       const pressed = enterWaits;
       enterWaits = false;
-      if (!target) return;
+      // An Enter pressed before an answer without a suggestion chose nothing, so the focus stays.
+      if (!target) {
+        if (!pressed) firstEnabled().focus();
+        return;
+      }
       target.focus();
       if (pressed) target.click();
     };
@@ -248,6 +334,13 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
   /** @param {string} id */
   async function run(id) {
     if (running) return;
+    const part = partItems.find((b) => b.dataset.action === id);
+
+    if (part && parts) {
+      close(false);
+      parts.onPart(/** @type {import("./actions.js").LoadedAction} */ (actions.find((a) => a.id === id)));
+      return;
+    }
     // The selection may have changed since the menu opened (typing, undo), so
     // the rule that kept markup out of an annotation is applied again here.
     const problem = refusal();
@@ -274,11 +367,11 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
       const now = editor.selection();
       close();
       if (now.from !== sel.from || now.to !== sel.to || now.text !== sel.text) {
-        report("Nicht ausgezeichnet: Die Auswahl hat sich geändert, während das Muster der Aktion geprüft wurde. Der Text ist unverändert.");
+        report(t("menu.changedWhileMatched"));
         return;
       }
       if (!answer.ok) {
-        report(`Nicht ausgezeichnet: ${answer.reason} Der Text ist unverändert.`);
+        report(t("menu.notMarked", { reason: answer.reason }));
         return;
       }
       kept = answer.kept[action.id] ?? kept;
@@ -288,14 +381,33 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
     else onDialog(action, sel);
   }
 
+  /** Hands the selection to the choice of an element outside the registry, under the rule that keeps markup out of an annotation. */
+  function runOther() {
+    const problem = refusal();
+    close(false);
+    if (problem) {
+      editor.focus();
+      if (problem !== "empty") report(problem);
+      return;
+    }
+    onOther?.(editor.selection());
+  }
+
   // Keep the editor selection when a menu item is pressed with the mouse.
   menu.addEventListener("mousedown", (/** @type {MouseEvent} */ e) => e.preventDefault());
   menu.addEventListener("click", (/** @type {MouseEvent} */ e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest("button");
     if (b?.dataset.action) run(b.dataset.action);
+    else if (b && b === restore && parts) {
+      close(false);
+      parts.onRestore();
+    }
+    else if (b && b === other) runOther();
   });
   menu.addEventListener("keydown", (/** @type {KeyboardEvent} */ e) => {
-    const i = items.indexOf(/** @type {any} */ (document.activeElement));
+    // A disabled button takes no focus, so the arrow keys move over the enabled entries only.
+    const list = entries().filter((b) => !b.disabled);
+    const i = list.indexOf(/** @type {any} */ (document.activeElement));
     const byKey = !e.ctrlKey && !e.altKey && !e.metaKey && actions.find((a) => a.key === e.key.toLowerCase());
     if (e.key === "Escape") {
       e.preventDefault();
@@ -306,12 +418,12 @@ export function createActionMenu({ editor, onDialog, onNext, report, markupNote,
     } else if (byKey) {
       e.preventDefault();
       run(byKey.id);
-    } else if (["ArrowRight", "ArrowDown"].includes(e.key) && items.length) {
+    } else if (["ArrowRight", "ArrowDown"].includes(e.key) && list.length) {
       e.preventDefault();
-      items[(i + 1) % items.length].focus();
-    } else if (["ArrowLeft", "ArrowUp"].includes(e.key) && items.length) {
+      list[(i + 1) % list.length].focus();
+    } else if (["ArrowLeft", "ArrowUp"].includes(e.key) && list.length) {
       e.preventDefault();
-      items[(i - 1 + items.length) % items.length].focus();
+      list[(i - 1 + list.length) % list.length].focus();
     } else if (e.key === "F8") {
       e.preventDefault();
       e.stopPropagation();

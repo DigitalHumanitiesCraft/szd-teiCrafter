@@ -5,6 +5,8 @@
 // description the schema carries. The registry of an edition names only the
 // attributes it uses; what it leaves out comes from here. Validation proper
 // stays with js/validate.js. Works on text, so Node can run it as well.
+import { t } from "./labels.js";
+
 
 /**
  * @typedef {"text" | "list" | "reference" | "date" | "number"} Kind
@@ -162,11 +164,11 @@ export function schemaReader(rng) {
     else if (alternatives.some((a) => a.kind === "number") && alternatives.every((a) => a.kind === "number" || a.kind === "text")) kind = "number";
     const one = (/** @type {string} */ v) => {
       if (values.some((x) => x.value === v)) return "";
-      if (closed) return `„${v}“ ist kein erlaubter Wert von @${name}, erlaubt sind ${values.map((x) => x.value).join(", ")}.`;
+      if (closed) return t("schema.notAllowed", { value: v, name, allowed: values.map((x) => x.value).join(", ") });
       if (!alternatives.length || alternatives.some((a) => a.test(v))) return "";
-      if (kind === "number") return `„${v}“ ist keine Zahl, wie @${name} sie verlangt.`;
-      if (kind === "date") return `„${v}“ ist kein Datum der Form JJJJ, JJJJ-MM oder JJJJ-MM-TT, wie @${name} es verlangt.`;
-      return `„${v}“ entspricht nicht dem Datentyp von @${name}.`;
+      if (kind === "number") return t("schema.notNumber", { value: v, name });
+      if (kind === "date") return t("schema.notDate", { value: v, name });
+      return t("schema.notType", { value: v, name });
     };
     return {
       name,
@@ -177,7 +179,7 @@ export function schemaReader(rng) {
       description,
       check(value) {
         const parts = several ? value.trim().split(/\s+/).filter(Boolean) : [value];
-        if (!several && /\s/.test(value.trim()) && (kind === "reference" || kind === "number" || kind === "date")) return `@${name} nimmt nur einen Wert.`;
+        if (!several && /\s/.test(value.trim()) && (kind === "reference" || kind === "number" || kind === "date")) return t("schema.oneValue", { name });
         for (const p of parts) {
           const reason = one(p);
           if (reason) return reason;
@@ -187,9 +189,80 @@ export function schemaReader(rng) {
     };
   }
 
+  /**
+   * For each define, the defines it references, apart from attribute classes;
+   * read once, on the first question about parents.
+   * @type {Map<string, Set<string>> | null}
+   */
+  let referrers = null;
+  /** @type {Map<string, string>} the element each element define declares */
+  const elementOfDefine = new Map();
+  function referrersOf(/** @type {string} */ name) {
+    if (!referrers) {
+      referrers = new Map();
+      for (const [define, body] of defines) {
+        const el = /^\s*<element\s+name="([^"]+)"/.exec(body);
+        if (el) elementOfDefine.set(define, el[1]);
+        for (const m of body.matchAll(/<ref\s+name="([^"]+)"/g)) {
+          if (m[1].startsWith("att.")) continue;
+          if (!referrers.has(m[1])) referrers.set(m[1], new Set());
+          /** @type {Set<string>} */ (referrers.get(m[1])).add(define);
+        }
+      }
+    }
+    return referrers.get(name) ?? new Set();
+  }
+
   return {
     /** Every element the schema defines, sorted. */
     elementNames: () => [...elements.keys()].sort(),
+    /**
+     * The elements that may contain an element, sorted: those whose content
+     * refers to it directly or through classes and macros. A reading of the
+     * grammar's references, not of its order or counts, so it names where an
+     * element may stand at all and not whether it fits at one place.
+     * @param {string} element
+     */
+    parentsOf(element) {
+      referrersOf("");
+      const start = [...elementOfDefine].filter(([, name]) => name === element).map(([define]) => define);
+      const seen = new Set(start);
+      const out = new Set();
+      const queue = [...start];
+      while (queue.length) {
+        for (const by of referrersOf(/** @type {string} */ (queue.shift()))) {
+          if (seen.has(by)) continue;
+          seen.add(by);
+          const name = elementOfDefine.get(by);
+          if (name) out.add(name);
+          else queue.push(by);
+        }
+      }
+      return [...out].sort();
+    },
+    /**
+     * The elements an element may contain, sorted, read from its content as
+     * parentsOf reads it the other way round.
+     * @param {string} element
+     */
+    childrenOf(element) {
+      referrersOf("");
+      const start = [...elementOfDefine].filter(([, name]) => name === element).map(([define]) => define);
+      const seen = new Set(start);
+      const out = new Set();
+      const queue = [...start];
+      while (queue.length) {
+        for (const m of (defines.get(/** @type {string} */ (queue.shift())) ?? "").matchAll(/<ref\s+name="([^"]+)"/g)) {
+          const ref = m[1];
+          if (ref.startsWith("att.") || seen.has(ref)) continue;
+          seen.add(ref);
+          const name = elementOfDefine.get(ref);
+          if (name) out.add(name);
+          else queue.push(ref);
+        }
+      }
+      return [...out].sort();
+    },
     /** The attribute names an element carries, or null when the schema has no such element. @param {string} element */
     attributeNames: (element) => (elements.has(element) ? [...attributeMap(element).keys()] : null),
     /** The English description of an element, or "". @param {string} element */
@@ -209,10 +282,10 @@ export function schemaReader(rng) {
      * @param {string} element @param {string[]} attributes
      */
     problem(element, attributes) {
-      if (!elements.has(element)) return `Das Schema kennt kein Element <${element}>.`;
+      if (!elements.has(element)) return t("schema.unknownElement", { element });
       const known = attributeMap(element);
       const unknown = attributes.filter((a) => !known.has(a));
-      return unknown.length ? `Das Schema erlaubt an <${element}> kein ${unknown.map((a) => `@${a}`).join(", ")}.` : "";
+      return unknown.length ? t("schema.unknownAttributes", { element, attributes: unknown.map((a) => `@${a}`).join(", "), count: unknown.length }) : "";
     },
   };
 }

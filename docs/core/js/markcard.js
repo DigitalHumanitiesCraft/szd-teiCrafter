@@ -6,7 +6,8 @@
 // with the focus, on Enter; Escape returns to the text.
 
 import { attributesOf, missing } from "./actions.js";
-import { $ } from "./ui.js";
+import { $, placeAt } from "./ui.js";
+import { list, t } from "./labels.js";
 
 const DATE_NAMES = ["when", "from", "to", "notBefore", "notAfter"];
 
@@ -16,8 +17,8 @@ const DATE_NAMES = ["when", "from", "to", "notBefore", "notAfter"];
  */
 function dateLine(v) {
   if (v.when) return v.when;
-  if (v.from || v.to) return v.from && v.to ? `${v.from} bis ${v.to}` : v.from ? `ab ${v.from}` : `bis ${v.to}`;
-  if (v.notBefore || v.notAfter) return v.notBefore && v.notAfter ? `zwischen ${v.notBefore} und ${v.notAfter}` : v.notBefore ? `frühestens ${v.notBefore}` : `spätestens ${v.notAfter}`;
+  if (v.from || v.to) return v.from && v.to ? t("date.fromTo", { from: v.from, to: v.to }) : v.from ? t("date.from", { from: v.from }) : t("date.to", { to: v.to });
+  if (v.notBefore || v.notAfter) return v.notBefore && v.notAfter ? t("date.between", { from: v.notBefore, to: v.notAfter }) : v.notBefore ? t("date.notBefore", { from: v.notBefore }) : t("date.notAfter", { to: v.notAfter });
   return "";
 }
 
@@ -30,19 +31,23 @@ function dateLine(v) {
  * What the card says about a marked passage, from the registry entry it belongs to.
  * @param {import("./textview.js").Mark} mark
  * @param {import("./actions.js").LoadedAction | undefined} entry
- * @param {{ fallbackTitle: string, identify: (field: import("./actions.js").Field, value: string) => Promise<string> }} options
+ * @param {{ fallbackTitle: string, identify: (field: import("./actions.js").Field, value: string) => Promise<string>, other?: boolean }} options
+ *   `other` when the card changes and removes a mark of an element the
+ *   registry does not describe, with the attributes the schema gives it
  * @returns {Promise<Facts>}
  */
-export async function describeMark(mark, entry, { fallbackTitle, identify }) {
+export async function describeMark(mark, entry, { fallbackTitle, identify, other = false }) {
   const values = attributesOf(`<${mark.name}${mark.attrs}>`);
   if (!entry) {
     return {
       title: fallbackTitle,
       lines: Object.entries(values).map(([n, v]) => ({ label: `@${n}`, value: v, missing: false })),
-      note: `Für <${mark.name}> ist keine Aktion eingerichtet. Die Auszeichnung bleibt, wie sie ist; ändern lässt sie sich in der XML-Ansicht.`,
+      note: other
+        ? t("card.otherNote", { element: mark.name })
+        : t("card.noActionNote", { element: mark.name }),
       unlinked: false,
-      changeable: false,
-      removable: false,
+      changeable: other,
+      removable: other,
     };
   }
   const gaps = missing(entry, values).flat();
@@ -54,19 +59,19 @@ export async function describeMark(mark, entry, { fallbackTitle, identify }) {
       if (f !== dates[0]) continue;
       const line = dateLine(values);
       const lacking = dates.some((d) => gaps.includes(d.name));
-      if (line || lacking) lines.push({ label: "Datum", value: line || "ohne Datumswert", missing: !line });
+      if (line || lacking) lines.push({ label: t("card.date"), value: line || t("card.noDate"), missing: !line });
       continue;
     }
     const v = values[f.name]?.trim() ?? "";
     if (v) lines.push({ label: f.label, value: f.kind === "reference" ? await identify(f, v) : (f.values.find((x) => x.value === v)?.label ?? v), missing: false });
-    else if (gaps.includes(f.name)) lines.push({ label: f.label, value: f.kind === "reference" ? "noch nicht verknüpft" : `${f.label} fehlt`, missing: true });
+    else if (gaps.includes(f.name)) lines.push({ label: f.label, value: f.kind === "reference" ? t("card.notLinked") : t("card.fieldMissing", { field: f.label }), missing: true });
   }
   const known = new Set([...entry.fields.map((f) => f.name), ...Object.keys(entry.fixed ?? {})]);
   const extra = Object.keys(values).filter((n) => !known.has(n));
   return {
     title: entry.label || fallbackTitle,
     lines,
-    note: extra.length ? `Weitere Attribute (${extra.map((n) => `@${n}`).join(", ")}) stehen in der XML-Ansicht.` : "",
+    note: extra.length ? t("card.moreAttributes", { count: extra.length, attributes: list(extra.map((n) => `@${n}`)) }) : "",
     unlinked: lines.some((l) => l.missing),
     changeable: entry.fields.length > 0,
     removable: true,
@@ -82,9 +87,11 @@ export async function describeMark(mark, entry, { fallbackTitle, identify }) {
  *   outerOf: (mark: Mark) => Mark | null,
  *   titleOf: (mark: Mark) => string,
  *   onChange: (mark: Mark) => void,
- * }} options `outerOf` gives the mark that encloses one, `titleOf` the name of a mark
+ *   blocked?: () => boolean,
+ * }} options `outerOf` gives the mark that encloses one, `titleOf` the name of a mark,
+ * `blocked` whether something the card must not cover is open
  */
-export function createMarkCard({ editor, markAt, describe, outerOf, titleOf, onChange }) {
+export function createMarkCard({ editor, markAt, describe, outerOf, titleOf, onChange, blocked = () => false }) {
   const card = $("mark-card");
   /** @type {Mark | null} */
   let shown = null;
@@ -99,6 +106,8 @@ export function createMarkCard({ editor, markAt, describe, outerOf, titleOf, onC
     const asked = ++generation;
     const facts = await describe(mark);
     if (asked !== generation) return;
+    // An open action menu keeps the card closed, so the card never covers its entries.
+    if (blocked()) return;
     shown = mark;
     $("mark-card-title").textContent = facts.title;
     // One value stands alone, as the identity of a person does; several carry their labels.
@@ -119,17 +128,14 @@ export function createMarkCard({ editor, markAt, describe, outerOf, titleOf, onC
     $("mark-card-remove").hidden = !facts.removable;
     outer = outerOf(mark);
     $("mark-card-outer").hidden = !outer;
-    $("mark-card-outer").textContent = outer ? `Umgebende Auszeichnung: ${titleOf(outer)}` : "";
+    $("mark-card-outer").textContent = outer ? t("card.outer", { title: titleOf(outer) }) : "";
     card.hidden = false;
     const at = editor.coordsAt(mark.openTo);
     if (!at) {
       card.hidden = true;
       return;
     }
-    const width = card.offsetWidth || 280;
-    card.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - width - 8))}px`;
-    const below = at.bottom + 8;
-    card.style.top = `${below + card.offsetHeight < window.innerHeight - 8 ? below : Math.max(8, at.top - card.offsetHeight - 8)}px`;
+    placeAt(card, at, 280, 8);
     if (withFocus) /** @type {HTMLElement} */ (card.querySelector("button:not([hidden])"))?.focus();
   }
 

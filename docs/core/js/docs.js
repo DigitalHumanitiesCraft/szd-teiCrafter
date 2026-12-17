@@ -8,6 +8,7 @@
 
 import { fold } from "./register.js";
 import { $, arrowNavigation, icon } from "./ui.js";
+import { t } from "./labels.js";
 
 /**
  * @typedef {{ path: string, objectId: string, title: string, pages: number, open: number | null | "checking", status: string, shelfmark?: string }} DocEntry
@@ -22,14 +23,14 @@ import { $, arrowNavigation, icon } from "./ui.js";
  * @param {DocEntry & { ready?: boolean }} d
  */
 function stateOf(d) {
-  if (d.status === "approved") return { key: "approved", icon: "ok", name: "Abgenommen", words: "Abgenommen" };
-  if (d.ready) return { key: "ready", icon: "validate", name: "Bereit zur Abnahme", words: "Bereit" };
+  if (d.status === "approved") return { key: "approved", icon: "ok", name: t("state.approved"), words: t("state.approved") };
+  if (d.ready) return { key: "ready", icon: "validate", name: t("state.ready"), words: t("docs.ready") };
   // Not checked is not free of open spots, so the entry does not go quiet.
-  if (d.open === null) return { key: "unchecked", icon: "unchecked", name: "Offene Stellen nicht geprüft", words: "Nicht geprüft" };
+  if (d.open === null) return { key: "unchecked", icon: "unchecked", name: t("work.unchecked"), words: t("check.notChecked") };
   // A check that runs has no count yet, neither the one of the index nor zero.
-  if (d.open === "checking") return { key: "checking", icon: "task", name: "Offene Stellen werden geprüft", words: "Wird geprüft" };
-  if (d.open) return { key: "open", icon: "task", name: d.open === 1 ? "1 offene Stelle" : `${d.open} offene Stellen`, words: " offen" };
-  return { key: "draft", icon: "", name: "In Bearbeitung", words: "" };
+  if (d.open === "checking") return { key: "checking", icon: "task", name: t("work.checking"), words: t("docs.checking") };
+  if (d.open) return { key: "open", icon: "task", name: t("work.count", { count: d.open }), words: t("docs.openWord") };
+  return { key: "draft", icon: "", name: t("state.draft"), words: "" };
 }
 
 /**
@@ -37,23 +38,29 @@ function stateOf(d) {
  *   index: string | null,
  *   collections: { key: string, label: string, description: string }[],
  *   current: () => { path: string, open: number | null | "checking", status: string | null, ready: boolean },
- *   answered: (path: string) => { open?: number | null, status?: string } | null,
  *   choose: (path: string) => void,
  *   titleParts: (title: string) => { title: string, shelfmark: string },
+ *   canCreate?: boolean,
  * }} options `current` describes the open document, with `open` null when
  * its open spots were not checked and "checking" while their check runs, and
- * `status` null while no check has read it. `answered` gives what the checks
- * of this session answered for the text a file holds, as opened or last
- * saved, an answer for a text that was discarded never. `choose` opens
- * another document. `titleParts` takes a shelfmark out of a title.
+ * `status` null while no check has read it. `choose` opens another document.
+ * `titleParts` takes a shelfmark out of a title. `canCreate` says that the
+ * dialog offers a new document, so it opens also without collections.
  */
-export function createDocumentList({ index, collections: configured, current, answered, choose, titleParts }) {
+export function createDocumentList({ index, collections: configured, current, choose, titleParts, canCreate = false }) {
   const dialog = /** @type {HTMLDialogElement} */ ($("docs-dialog"));
   const query = /** @type {HTMLInputElement} */ ($("docs-query"));
   /** @type {{ key: string, label: string, description: string, documents: (DocEntry & { ready?: boolean })[] }[]} */
   let collections = [];
   let collectionFilter = "";
   let answeredIndex = false;
+  /**
+   * What the checks of this session answered for the text each file holds, as
+   * opened or last saved, by path, which the list shows once the document is
+   * left; an answer for a text that was discarded never.
+   * @type {Map<string, { text: string, open?: number | null, status?: string }>}
+   */
+  const answers = new Map();
 
   /**
    * What an entry shows. The open document shows the state of the editor. Any
@@ -64,7 +71,7 @@ export function createDocumentList({ index, collections: configured, current, an
    * @returns {DocEntry & { ready?: boolean }}
    */
   function display(d, now) {
-    const a = answered(d.path);
+    const a = answers.get(d.path);
     // A text without revisionDesc/@status is a draft, as the index records it.
     const status = a?.status === undefined ? d.status : a.status || "draft";
     if (d.path !== now.path) return { ...d, open: a?.open === undefined ? d.open : a.open, status };
@@ -77,7 +84,8 @@ export function createDocumentList({ index, collections: configured, current, an
     if (d.path === currentPath) b.setAttribute("aria-current", "true");
     b.dataset.object = d.objectId;
     const { title, shelfmark } = titleParts(d.title);
-    const meta = [d.shelfmark || shelfmark || d.objectId, d.pages === 1 ? "1 Seite" : `${d.pages} Seiten`].join(", ");
+    // A document without page breaks, as a poem from print, names no count of pages.
+    const meta = [d.shelfmark || shelfmark || d.objectId, d.pages ? t("docs.pages", { count: d.pages }) : ""].filter(Boolean).join(", ");
     const state = stateOf(d);
     const tag = Object.assign(document.createElement("span"), { className: "doc-state-icon" });
     tag.dataset.state = state.key;
@@ -105,11 +113,11 @@ export function createDocumentList({ index, collections: configured, current, an
   const countLine = (docs) => {
     const known = docs.filter((d) => d.open !== "checking");
     return [
-      docs.length === 1 ? "1 Dokument" : `${docs.length} Dokumente`,
+      t("docs.count", { count: docs.length }),
       ...[
-        { n: known.filter((d) => d.status === "approved").length, what: "abgenommen" },
-        { n: known.filter((d) => typeof d.open === "number" && d.open > 0).length, what: "mit offenen Stellen" },
-      ].flatMap(({ n, what }) => (n ? [`${n} ${what}`] : [])),
+        { n: known.filter((d) => d.status === "approved").length, what: "docs.countApproved" },
+        { n: known.filter((d) => typeof d.open === "number" && d.open > 0).length, what: "docs.countOpen" },
+      ].flatMap(({ n, what }) => (n ? [t(what, { count: n })] : [])),
     ].join(", ");
   };
 
@@ -145,13 +153,15 @@ export function createDocumentList({ index, collections: configured, current, an
       section.append(heading, ul);
       list.append(section);
     }
-    $("docs-count").textContent = shown === total ? `${total} Dokumente` : `${shown} von ${total} Dokumenten`;
+    $("docs-count").textContent = shown === total ? t("docs.count", { count: total }) : t("docs.shownOf", { shown, count: total });
+    // The count is only announced, so a search without a hit also says so where the list stands.
+    if (total && !shown) list.append(Object.assign(document.createElement("p"), { className: "docs-none", textContent: t("docs.none") }));
   }
 
   function renderCollectionChips() {
     const box = $("docs-collections");
     box.replaceChildren();
-    for (const c of [{ key: "", label: "Alle", description: "" }, ...collections]) {
+    for (const c of [{ key: "", label: t("docs.all"), description: "" }, ...collections]) {
       const b = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: c.label });
       b.setAttribute("aria-pressed", String(c.key === collectionFilter));
       if (c.description) b.dataset.tip = c.description;
@@ -169,13 +179,17 @@ export function createDocumentList({ index, collections: configured, current, an
   // The title of the document is the way to another one, from the collections
   // or from the disk. Without collections only the disk is left.
   $("docs-button").addEventListener("click", () => {
-    if (answeredIndex && !collections.length) {
+    if (answeredIndex && !collections.length && !canCreate) {
       $("tei-open").click();
       return;
     }
     renderCollectionChips();
     renderDocs();
     dialog.showModal();
+    if (!collections.length) {
+      $("tei-open").focus();
+      return;
+    }
     // The last search stays and is selected, so typing replaces it.
     query.focus();
     query.select();
@@ -206,10 +220,30 @@ export function createDocumentList({ index, collections: configured, current, an
       answeredIndex = true;
       $("start-docs").hidden = !collections.length;
       $("docs-arrow").toggleAttribute("hidden", !collections.length);
-      if (!collections.length) $("docs-button").dataset.tip = "TEI-Datei öffnen";
+      if (!collections.length) $("docs-button").dataset.tip = canCreate ? t("docs.openOrCreate") : t("start.open");
+      // Without collections the dialog holds only the ways to a file, without search and filters.
+      dialog.toggleAttribute("data-files-only", !collections.length);
       if (dialog.open) {
         renderCollectionChips();
         renderDocs();
       }
     });
+
+  return {
+    /**
+     * Records what the checks answered for the text the file of a document of
+     * the list holds; an answer for another text of that file takes the place
+     * of the earlier one.
+     * @param {string} path @param {string} text @param {{ open?: number | null, status?: string }} found
+     */
+    remember(path, text, found) {
+      let answer = answers.get(path);
+      if (answer?.text !== text) answers.set(path, (answer = { text }));
+      Object.assign(answer, found);
+    },
+    /** Drops the answer for a file, whose entry then shows the index. @param {string} path */
+    forget(path) {
+      answers.delete(path);
+    },
+  };
 }

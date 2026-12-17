@@ -25,17 +25,43 @@
 import { Decoration, defaultKeymap, EditorSelection, EditorState, EditorView, keymap, Prec, RangeSet, StateField, WidgetType } from "../vendor/codemirror/codemirror.js";
 import { decodeValue, escapeText, forbiddenAt, forbiddenCharacter } from "./lib/escape.js";
 import { readAttribute, readTag, referenceEnd, scan } from "./lib/xmlscan.js";
+import { list, t } from "./labels.js";
 
-/** Whether an element is drawn as a mark. @param {TextViewConfig} config @param {string} name */
+/**
+ * Whether an element is drawn as a mark. With `otherMarks` an element the
+ * configuration names neither as a mark nor as structure is one as well, as
+ * an element of the schema a person chose beside the edition's own.
+ * @param {TextViewConfig} config @param {string} name
+ */
 export const isMark = (config, name) =>
-  config.marks ? Object.hasOwn(config.marks, name) : name !== config.lineBreak && name !== config.pageBreak && !config.blocks.includes(name) && name !== config.root;
+  config.marks && !config.otherMarks ? Object.hasOwn(config.marks, name) : name !== config.lineBreak && name !== config.pageBreak && !config.blocks.includes(name) && !isCell(config, name) && name !== config.root;
+/** Whether an element is a cell of a table row. @param {TextViewConfig} config @param {string} name */
+const isCell = (config, name) => !!config.cells?.includes(name);
+/** Whether a token is a tag of a cell. @param {TextViewConfig} config @param {Token} t */
+const cellTag = (config, t) => (t.kind === "start" || t.kind === "end" || t.kind === "empty") && isCell(config, t.name);
+
+/**
+ * Whether [from, to) of a text holds a tag of a cell, so that wrapping it
+ * would reach across the border of a cell.
+ * @param {string} text @param {number} from @param {number} to @param {TextViewConfig} config
+ */
+export function crossesCell(text, from, to, config) {
+  if (!config.cells?.length) return false;
+  return scan(text).tokens.some((t) => t.from < to && t.to > from && cellTag(config, t));
+}
+/** The attributes a drawn mark carries: its element and the registry entry that describes it. @param {TextViewConfig} config @param {string} name @param {string} attrs */
+const markData = (config, name, attrs) => {
+  const action = config.action?.(name, attrs);
+  return { "data-el": name, ...(action ? { "data-action": action } : {}) };
+};
 /** The name of a mark as the view says it. @param {TextViewConfig} config @param {string} name */
 export const markName = (config, name) => config.marks?.[name] ?? name;
 
 /**
  * @typedef {{
- *   root: string, lineBreak: string, pageBreak: string, blocks: string[],
- *   marks?: Record<string, string> | null, missing?: (name: string, attrs: string) => boolean,
+ *   root: string, lineBreak: string, pageBreak: string, blocks: string[], cells?: string[],
+ *   marks?: Record<string, string> | null, otherMarks?: boolean, missing?: (name: string, attrs: string) => boolean,
+ *   action?: (name: string, attrs: string) => string,
  *   badges: { pattern: string, text: string, tip: string }[],
  *   delimiters?: { key: string, open: string, close: string }[],
  *   container?: string, header?: string, corpus?: string, member?: string,
@@ -45,7 +71,11 @@ export const markName = (config, name) => config.marks?.[name] ?? name;
  * text, TEI, teiCorpus and teiHeader. `marks` names the elements drawn as
  * marks with their names; without it every element that is no block, line
  * break or page break is one, named by its element name. `missing` says
- * whether a mark lacks a value its registry entry requires, which is drawn.
+ * whether a mark lacks a value its registry entry requires, which is drawn;
+ * `action` names the id of that entry, which a mark carries as data-action,
+ * so that the stylesheet of an edition can draw kinds of one element apart.
+ * `cells` names the cells of a table row: the cells of a row stay on its
+ * line, apart by a drawn border that typing and deleting do not cross.
  * @typedef {{
  *   openWork: (text: string, state: EditorState) => { from: number, to: number, key: string }[],
  *   refresh?: (tr: import("../vendor/codemirror/codemirror.js").Transaction) => boolean,
@@ -69,18 +99,77 @@ export const markName = (config, name) => config.marks?.[name] ?? name;
  * part; a wall holds a block or a page break, so that its inside lies in
  * elements without text of their own
  * @typedef {{ from: number, to: number, at: number }} EmptyLine a drawn empty
- * line of a line break inside a wall or at the end of the shown part, where
+ * line of a line break inside a wall or at the end of the shown part, or in
+ * the flowing text the place behind the last line break before one, where
  * text can stand at `at`
  * @typedef {{ from: number, to: number, closed: boolean }} Blocked an "&" that starts no
  * complete reference, up to the next ";" (closed) or white space or "<"
  * @typedef {import("./lib/xmlscan.js").Token} Token
- * @typedef {{ deco: import("../vendor/codemirror/codemirror.js").DecorationSet, atomic: RangeSet<any>, hidden: Hidden[], marks: Mark[], root: { from: number, to: number } | null, tokens: Token[], blocked: Blocked[], starts: number[], gaps: Gap[], emptyLines: EmptyLine[] }} Built
+ * @typedef {{ deco: import("../vendor/codemirror/codemirror.js").DecorationSet, atomic: RangeSet<any>, hidden: Hidden[], marks: Mark[], root: { from: number, to: number } | null, tokens: Token[], blocked: Blocked[], starts: number[], gaps: Gap[], emptyLines: EmptyLine[], cells: { from: number, to: number }[] }} Built
  * tokens is the markup inside the shown part as the scanner reads it; starts
- * are the places where a drawn line opens a block or a page, ascending
+ * are the places where a drawn line opens a block or a page, ascending; cells
+ * are the contents of the cells, between their tags
  */
 
-export const REFUSED = "Hier liegt eine Auszeichnung; zum Entfernen die Markierung öffnen.";
-const REFUSED_COMMAND = "Dieser Befehl arbeitet auf Quelltextzeilen und steht nur in der XML-Ansicht zur Verfügung.";
+// The texts of the view are read in the language of the interface when a
+// refusal or a tip is given, so these are getters and functions.
+const TEXT = {
+  get REFUSED() {
+    return t("textview.refused");
+  },
+  get REFUSED_COMMAND() {
+    return t("textview.refusedCommand");
+  },
+  get REFUSED_OUTSIDE() {
+    return t("textview.refusedOutside");
+  },
+  get NO_TEXT() {
+    return `${nothing("written")}: ${t("textview.noText")}${TEXT.SOURCE}`;
+  },
+  get UNWRITABLE() {
+    return `${nothing("written")}: ${t("textview.unwritable")}${TEXT.SOURCE}`;
+  },
+  get EMPTY_NOTE() {
+    return `${t("textview.emptyNote")}${TEXT.SOURCE}`;
+  },
+  get CDATA_TIP() {
+    return `${t("textview.cdataTip")}${TEXT.SOURCE}`;
+  },
+  get SOURCE() {
+    return ` ${t("textview.source")}`;
+  },
+  get INDENTATION() {
+    return `${nothing("written")}: ${t("textview.indentation")}${TEXT.SOURCE}`;
+  },
+  get BETWEEN() {
+    return `${nothing("written")}: ${t("textview.between")}`;
+  },
+  get FLOW_BREAK() {
+    return t("textview.flowBreak");
+  },
+  get CELL_LINE() {
+    return t("textview.cellLine");
+  },
+  get CELL_TIP() {
+    return t("textview.cellTip");
+  },
+  get EMPTY_CELL_TIP() {
+    return t("textview.emptyCellTip");
+  },
+  get CLOSED_CELL_TIP() {
+    return t("textview.closedCellTip");
+  },
+  get UNDONE() {
+    return t("textview.undone");
+  },
+  get REDONE() {
+    return t("textview.redone");
+  },
+};
+/** "Nothing written" and its kin, the start of every refusal. @param {"written" | "deleted" | "replaced" | "moved"} verb */
+const nothing = (verb) => t(`textview.nothing.${verb}`);
+/** The lookup of texts under another name, for the places whose tokens are called t. */
+const say = t;
 // The edits the text view checks and lets through, by the user events the
 // editor gives them (isUserEvent also matches a sub-event): input.type for
 // typing, with input.type.compose for an input method; input.paste for
@@ -95,55 +184,36 @@ const REFUSED_COMMAND = "Dieser Befehl arbeitet auf Quelltextzeilen und steht nu
 // input.complete and the bare "input" of the line-splitting commands,
 // because they work on source lines whose markup the view hides.
 const CHECKED_EDITS = ["input.type", "input.paste", "input.drop", "move.drop", "input.replace", "input.linebreak", "delete.backward", "delete.forward", "delete.selection", "delete.cut"];
-const REFUSED_OUTSIDE = "Außerhalb des Haupttexts lässt sich in der Textansicht nichts ändern. Die XML-Ansicht zeigt den ganzen Quelltext.";
-const NO_TEXT = "Nichts geschrieben: Im Haupttext steht noch kein Text, hinter den sich schreiben ließe. Die XML-Ansicht zeigt den Quelltext.";
-const UNWRITABLE = "Nichts geschrieben: Hier beginnt mit „&“ kein vollständiger Zeichenverweis, darum schreibt die Textansicht hier nichts. Die XML-Ansicht zeigt den Quelltext.";
-const EMPTY_NOTE = "Der Haupttext enthält noch keinen Text. Die XML-Ansicht zeigt den Quelltext.";
-const CDATA_TIP = "CDATA-Abschnitt: Die Textansicht zeigt seinen Text, bearbeitet ihn aber nicht. Die XML-Ansicht zeigt den Quelltext.";
-/** Why nothing is written at a place inside one of these. */
-const INSIDE = {
-  comment: "Nichts geschrieben: Die Stelle liegt in einem Kommentar, den die Textansicht nicht zeigt. Die XML-Ansicht zeigt den Quelltext.",
-  pi: "Nichts geschrieben: Die Stelle liegt in einer Verarbeitungsanweisung, die die Textansicht nicht zeigt. Die XML-Ansicht zeigt den Quelltext.",
-  cdata: "Nichts geschrieben: Die Stelle liegt in einem CDATA-Abschnitt, den die Textansicht zeigt, aber nicht bearbeitet. Die XML-Ansicht zeigt den Quelltext.",
-  reference: "Nichts geschrieben: Die Stelle liegt in einem Zeichenverweis wie &amp;, den die Textansicht als ein Zeichen zeigt.",
-  badge: "Nichts geschrieben: Die Stelle liegt in dem Zeichen einer offenen Stelle, das die Textansicht an Stelle ihres Markers zeigt.",
-  delimiter: "Nichts geschrieben: Die Stelle liegt im Marker einer offenen Stelle, den die Textansicht nicht zeigt. Die XML-Ansicht zeigt den Quelltext.",
-};
-/** The constructs a deletion never removes unseen, as the refusal names them. */
-const QUIET = { comment: "einen Kommentar", cdata: "einen CDATA-Abschnitt", pi: "eine Verarbeitungsanweisung" };
-/** The same beside the caret, with what the view does with them. */
-const BESIDE = {
-  comment: "ein Kommentar, den die Textansicht nicht zeigt",
-  pi: "eine Verarbeitungsanweisung, die die Textansicht nicht zeigt",
-  cdata: "ein CDATA-Abschnitt, den die Textansicht zeigt, aber nicht bearbeitet",
-};
-const SOURCE = " Die XML-Ansicht zeigt den Quelltext.";
-/** Markup the view does not show, at a place or in a selection; the card wording REFUSED is kept for marks. @param {string} verb @param {string} tag */
-const markupHere = (verb, tag) => `Nichts ${verb}: Hier steht Auszeichnung, die die Textansicht nicht zeigt${tag ? ` (${tag})` : ""}.${SOURCE}`;
-/** @param {string} verb */
-const sourceHere = (verb) => `Nichts ${verb}: Hier steht Quelltext, den die Textansicht nicht zeigt.${SOURCE}`;
-/** @param {string} verb @param {string} name */
-const elementLost = (verb, name) => `Nichts ${verb}: Dabei ginge das Element <${name}> verloren, das die Textansicht nicht zeigt. Die XML-Ansicht zeigt es.`;
-/** @param {string} verb */
-const cdataEnd = (verb) => `Nichts ${verb}: Danach stünde im Text die Zeichenfolge „]]>“, die XML 1.0 außerhalb eines CDATA-Abschnitts nicht erlaubt.`;
-/** A deletion after which the view would draw the same. @param {string} verb @param {string} what */
-const unchanged = (verb, what) => `Nichts ${verb}: Dabei ginge ${what} verloren, und die Textansicht sähe danach genauso aus.${SOURCE}`;
+/** @param {string} name the empty block where typing begins */
+const emptyBlockNote = (name) => t("textview.emptyBlock", { name });
+/** Why nothing is written at a place inside one of these. @param {"comment" | "pi" | "cdata" | "reference" | "badge" | "delimiter"} kind */
+const inside = (kind) => `${nothing("written")}: ${t(`textview.inside.${kind}`)}${kind === "reference" || kind === "badge" ? "" : TEXT.SOURCE}`;
+/** The constructs a deletion never removes unseen, as the refusal names them. @param {string} kind */
+const quietName = (kind) => t(`textview.quiet.${kind}`);
+/** The same beside the caret, with what the view does with them. @param {string} kind */
+const besideName = (kind) => t(`textview.beside.${kind}`);
+/** Markup the view does not show, at a place or in a selection; the card wording TEXT.REFUSED is kept for marks. @param {"written" | "deleted"} verb @param {string} tag */
+const markupHere = (verb, tag) => `${nothing(verb)}: ${tag ? t("textview.markupHereTag", { tag }) : t("textview.markupHere")}${TEXT.SOURCE}`;
+/** @param {"written" | "deleted"} verb */
+const sourceHere = (verb) => `${nothing(verb)}: ${t("textview.sourceHere")}${TEXT.SOURCE}`;
+/** @param {"written" | "deleted"} verb @param {string} name */
+const elementLost = (verb, name) => `${nothing(verb)}: ${t("textview.elementLost", { name })}`;
+/** @param {"written" | "deleted"} verb */
+const cdataEnd = (verb) => `${nothing(verb)}: ${t("textview.cdataEnd")}`;
+/** A deletion after which the view would draw the same. @param {"written" | "deleted"} verb @param {string} what */
+const unchanged = (verb, what) => `${nothing(verb)}: ${t("textview.unchanged", { what })}${TEXT.SOURCE}`;
 /** @param {string[]} items */
-const dragRefused = (items) => `Nichts verschoben: Die gezogene Passage enthält ${listed(items)}. Ziehen verschiebt in der Textansicht nur Text ohne Auszeichnung und ohne Zeichenverweise.${SOURCE}`;
+const dragRefused = (items) => `${nothing("moved")}: ${t("textview.dragRefused", { items: listed(items) })}${TEXT.SOURCE}`;
 /** Replace all with `outside` of `all` hits outside the main text. @param {number} outside @param {number} all */
-const hitsOutside = (outside, all) => {
-  const where = "außerhalb des Haupttexts, wo die Textansicht nichts ändert. Dort ersetzt die XML-Ansicht.";
-  if (outside < all) return `Nichts ersetzt: ${outside} von ${all} Treffern ${outside === 1 ? "liegt" : "liegen"} ${where}`;
-  return `Nichts ersetzt: ${all === 1 ? "Der Treffer liegt" : `Alle ${all} Treffer liegen`} ${where}`;
-};
-const INDENTATION = "Nichts geschrieben: Hier beginnt eine Zeile des Quelltexts, und Leerraum an ihrem Anfang wäre Einrückung, die die Textansicht nicht zeigt. Die XML-Ansicht zeigt den Quelltext.";
-const BETWEEN = "Nichts geschrieben: Die Auswahl beginnt zwischen Absätzen oder Seiten, vor dem ersten oder hinter dem letzten Text, wo kein Text stehen kann. Einen markierten Seitenumbruch entfernen Rücktaste und Entf.";
-const FLOW_BREAK ="Zeilenumbruch geschrieben. Im Fließtext ist er nicht zu sehen; die Ansicht „Zeilen“ zeigt ihn als neue Zeile.";
-const UNDONE = "Rückgängig gemacht: eine Änderung am Quelltext, die die Textansicht nicht zeigt. Die XML-Ansicht zeigt sie.";
-const REDONE = "Wiederhergestellt: eine Änderung am Quelltext, die die Textansicht nicht zeigt. Die XML-Ansicht zeigt sie.";
+const hitsOutside = (outside, all) =>
+  `${nothing("replaced")}: ${outside < all ? t("textview.someHitsOutside", { count: outside, all }) : t("textview.allHitsOutside", { count: all })}`;
+/** Why nothing is written or removed at the border of two cells. @param {"written" | "deleted"} verb */
+const cellBorder = (verb) => `${nothing(verb)}: ${t("textview.cellBorder")}`;
+/** Why nothing is written beside a cell written as an empty element. @param {string} name */
+const closedCell = (name) => `${nothing("written")}: ${t("textview.closedCell", { name })}`;
 
 /** How the text an edit brings was given, for the refusal of a character. */
-const GIVEN = /** @type {const} */ ([["input.paste", "eingefügte"], ["input.drop", "abgelegte"], ["move.drop", "abgelegte"]]);
+const GIVEN = /** @type {const} */ ([["input.paste", "pasted"], ["input.drop", "dropped"], ["move.drop", "dropped"]]);
 
 // A line end of the source with the indentation after it is layout, not
 // text; spaces before it or between it and the text are drawn, so that a
@@ -153,13 +223,14 @@ const LAYOUT = /(?:\r?\n[ \t]*)+/g;
 const NAMED = /** @type {Record<string, string>} */ ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" });
 
 class Label extends WidgetType {
-  /** @param {string} text @param {string} cls @param {string} [tip] @param {(() => void) | null} [onClick] */
-  constructor(text, cls, tip = "", onClick = null) {
+  /** @param {string} text @param {string} cls @param {string} [tip] @param {(() => void) | null} [onClick] @param {Record<string, string>} [data] attributes of the drawn element */
+  constructor(text, cls, tip = "", onClick = null, data = {}) {
     super();
     this.text = text;
     this.cls = cls;
     this.tip = tip;
     this.onClick = onClick;
+    this.data = data;
   }
   /** What the label puts on screen, as the comparison of drawn text reads it: text as text, a block line break as a line end, a label of its own kind framed. */
   get shows() {
@@ -169,13 +240,14 @@ class Label extends WidgetType {
   }
   /** A clickable label is never reused, since its handler holds the position of its own build. @param {Label} other */
   eq(other) {
-    return !this.onClick && !other.onClick && other.text === this.text && other.cls === this.cls && other.tip === this.tip;
+    return !this.onClick && !other.onClick && other.text === this.text && other.cls === this.cls && other.tip === this.tip && JSON.stringify(other.data) === JSON.stringify(this.data);
   }
   toDOM() {
     const el = document.createElement("span");
     el.className = this.cls;
     el.textContent = this.text;
     if (this.tip) el.title = this.tip;
+    for (const [name, value] of Object.entries(this.data)) el.setAttribute(name, value);
     if (this.onClick) {
       const run = this.onClick;
       el.addEventListener("mousedown", (e) => {
@@ -242,11 +314,9 @@ function declaresNamespace(text, t) {
   return false;
 }
 
-/** "a", "a und b", "a, b und c", at most three and then "und weitere". @param {string[]} items */
+/** "a", "a and b", "a, b and c", at most three and then "and more", in the language of the interface. @param {string[]} items */
 function listed(items) {
-  const shown = items.slice(0, 3);
-  if (items.length > 3) return `${shown.join(", ")} und weitere`;
-  return shown.length > 1 ? `${shown.slice(0, -1).join(", ")} und ${shown.at(-1)}` : shown[0];
+  return list(items.length > 3 ? [...items.slice(0, 3), t("textview.more")] : items);
 }
 
 /**
@@ -268,7 +338,7 @@ function shownPart(s, config) {
   const corpus = config.corpus ?? "teiCorpus";
   const member = config.member ?? "TEI";
   const { text, tokens } = s;
-  const cannot = (/** @type {string} */ why) => ({ why: `Die Textansicht kann die Grenzen von <${root}> nicht bestimmen, weil ${why}. Die XML-Ansicht zeigt den Quelltext.` });
+  const cannot = (/** @type {string} */ why) => ({ why: `${t("textview.cannotBound", { root, why })}${TEXT.SOURCE}` });
   /** @type {{ name: string, ns: string }[]} the open elements with the default namespace inside them */
   const open = [];
   /** @type {string | null} */
@@ -284,8 +354,8 @@ function shownPart(s, config) {
     const t = tokens[i];
     if (t.kind === "end") {
       const top = open.pop();
-      if (!top) return cannot(`in Zeile ${lineOf(text, t.from)} das End-Tag </${t.name}> kein offenes Element schließt`);
-      if (top.name !== t.name) return cannot(`in Zeile ${lineOf(text, t.from)} das End-Tag </${t.name}> nicht zum offenen <${top.name}> passt`);
+      if (!top) return cannot(say("textview.whyEndUnopened", { line: lineOf(text, t.from), name: t.name }));
+      if (top.name !== t.name) return cannot(say("textview.whyEndMismatch", { line: lineOf(text, t.from), name: t.name, open: top.name }));
       if (found >= 0 && open.length === depth) return { from: tokens[found].to, to: t.from, first: found + 1, last: i };
       continue;
     }
@@ -308,14 +378,14 @@ function shownPart(s, config) {
       const parent = names.at(-1);
       const placed = parent === container && (names.length === 2 || (names.length === 3 && names[0] === corpus && names[1] === member));
       const why =
-        t.name !== root ? "mit Präfix"
-        : names.includes(header) ? `im <${header}>`
-        : !names.includes(container) ? `außerhalb von <${container}>`
-        : !placed ? `in <${parent === container ? names.at(-2) : parent}>`
-        : ns !== rootNs ? (ns ? `im Namensraum ${ns}` : "ohne Namensraum")
+        t.name !== root ? say("textview.whyPrefixed")
+        : names.includes(header) ? say("textview.whyInHeader", { name: header })
+        : !names.includes(container) ? say("textview.whyOutside", { name: container })
+        : !placed ? say("textview.whyIn", { name: parent === container ? (names.at(-2) ?? "") : (parent ?? "") })
+        : ns !== rootNs ? (ns ? say("textview.whyNamespace", { ns }) : say("textview.whyNoNamespace"))
         : "";
       if (why) {
-        if (!empty) passed.push(`ein <${t.name}> in Zeile ${lineOf(text, t.from)} ${why}`);
+        if (!empty) passed.push(say("textview.passed", { name: t.name, line: lineOf(text, t.from), why }));
       } else if (empty) more = true;
       else if (t.kind === "empty") empty = t;
       else {
@@ -326,17 +396,17 @@ function shownPart(s, config) {
     if (t.kind === "start") open.push({ name: t.name, ns });
   }
   if (empty) {
-    const others = more ? ` Das Dokument hat weitere <${root}>, die Textansicht zeigt aber nur das erste.` : "";
-    return { why: `Das erste <${root}> innerhalb von <${container}> (Zeile ${lineOf(text, empty.from)}) ist leer; die Textansicht hat nichts zu zeigen.${others} Die XML-Ansicht zeigt den Quelltext.` };
+    const others = more ? ` ${t("textview.moreRoots", { root })}` : "";
+    return { why: `${t("textview.emptyRoot", { root, container, line: lineOf(text, empty.from) })}${others}${TEXT.SOURCE}` };
   }
-  if (s.error) return cannot(`sich der Quelltext ab Zeile ${lineOf(text, s.error.at)} nicht lesen lässt (${s.error.reason})`);
-  if (found >= 0) return cannot(`das <${root}> aus Zeile ${lineOf(text, tokens[found].from)} kein End-Tag hat`);
+  if (s.error) return cannot(t("textview.whyUnreadable", { line: lineOf(text, s.error.at), reason: s.error.reason }));
+  if (found >= 0) return cannot(t("textview.whyNoEnd", { root, line: lineOf(text, tokens[found].from) }));
   if (passed.length) {
     return {
-      why: `Die Textansicht zeigt nichts: Gefunden ${passed.length > 1 ? "sind" : "ist"} ${listed(passed)}. Sie zeigt nur ein <${root}> ohne Präfix, das unmittelbar in einem <${container}> des Wurzelelements oder eines <${member}> in <${corpus}> steht, außerhalb von <${header}> und im Namensraum des Wurzelelements. Die XML-Ansicht zeigt den Quelltext.`,
+      why: `${t("textview.nothingShown", { found: listed(passed), count: passed.length, root, container, member, corpus, header })}${TEXT.SOURCE}`,
     };
   }
-  return { why: `Kein <${root}> gefunden; die XML-Ansicht zeigt den Quelltext.` };
+  return { why: t("textview.noRoot", { root }) };
 }
 
 /** The decoded value of an attribute of the tag at `at`, or "". @param {string} text @param {number} at @param {string} name */
@@ -374,6 +444,10 @@ function build(state, config, hooks, layout) {
   const gaps = [];
   /** @type {EmptyLine[]} */
   const emptyLines = [];
+  /** @type {{ from: number, to: number }[]} */
+  const cells = [];
+  /** The open cells, by the end of their start tags. @type {number[]} */
+  const openCells = [];
   const hide = (/** @type {number} */ from, /** @type {number} */ to, /** @type {Label | null} */ widget = null, /** @type {Hidden["kind"]} */ kind = "markup", /** @type {Hidden["element"]} */ element = undefined) => {
     if (to <= from && !widget) return;
     decos.push(Decoration.replace(widget ? { widget } : {}).range(from, to));
@@ -386,7 +460,7 @@ function build(state, config, hooks, layout) {
   if (!("from" in part)) {
     // Without bounds the scanner confirms, nothing is shown and every edit is refused.
     hide(0, text.length, new Label(part.why, "tv-head"));
-    return finish(decos, hidden, marks, null, [], blocked, starts, gaps, emptyLines);
+    return finish(decos, hidden, marks, null, [], blocked, starts, gaps, emptyLines, cells);
   }
   const { from: start, to: end } = part;
   const tokens = s.tokens.slice(part.first, part.last);
@@ -411,8 +485,14 @@ function build(state, config, hooks, layout) {
     const g = gap;
     gap = null;
     const { newlines } = g;
+    // Inside a cell and at its edges a line break is drawn as in the flowing text, so that the row stays one line.
+    const border = g.tags.some((t) => cellTag(config, t));
+    const lay = openCells.length || border ? "flow" : layout;
     const pages = g.tags.filter((t) => t.name === config.pageBreak && t.kind !== "end");
     const block = !atEnd && (atStart || g.tags.some((t) => config.blocks.includes(t.name)));
+    // A gap that closes two blocks, as the last verse line and its stanza, also starts a new group and
+    // draws more space above it; only the class of the line changes, never what the view shows.
+    const blockStart = g.tags.filter((t) => t.kind === "end" && config.blocks.includes(t.name)).length > 1 ? "tv-block-start tv-group-start" : "tv-block-start";
     const lb = g.tags.some((t) => t.name === config.lineBreak && t.kind !== "end");
     /** @type {{ at: number, line: string }[]} kept line breaks with the class of the line after them */
     const keep = [];
@@ -421,7 +501,7 @@ function build(state, config, hooks, layout) {
     // In the lines layout every line break element is a line of its own, so
     // two in a row draw an empty line; one at the start of a paragraph or page
     // shares the line that starts it, one before its end does not.
-    const breaks = layout === "lines" ? g.tags.filter((t) => t.name === config.lineBreak && t.kind !== "end") : [];
+    const breaks = lay === "lines" ? g.tags.filter((t) => t.name === config.lineBreak && t.kind !== "end") : [];
     let cursor = g.from;
     /** One line for each anchor: the last source line end before it is kept, or a line widget stands on the anchor. @param {{ t: Token, line: string }[]} anchors */
     const lines = (anchors) => {
@@ -442,29 +522,32 @@ function build(state, config, hooks, layout) {
         const before = newlines.filter((n) => n >= cursor && n < at).at(-1);
         if (before !== undefined) keep.push({ at: before, line: "tv-page-line" });
         const n = valueAt(text, at, "n");
-        widgets.push({ from: at, to: pb.to, widget: new Label(n ? `Seite ${n}` : "Seite", "tv-page", "Seitenumbruch. Klick zeigt die Seite im Faksimile; die Attribute stehen in der XML-Ansicht.", () => hooks.onPage(at)) });
+        widgets.push({ from: at, to: pb.to, widget: new Label(n ? t("facsimile.page", { label: n }) : t("textview.page"), "tv-page", t("textview.pageTip"), () => hooks.onPage(at)) });
         cursor = pb.to;
       }
       const following = breaks.filter((t) => t.from >= cursor);
       if (atEnd) lines(following.map((t) => ({ t, line: "" })));
-      else if (following.length > 1) lines(following.map((t, i) => ({ t, line: i ? "" : "tv-block-start" })));
+      else if (following.length > 1) lines(following.map((t, i) => ({ t, line: i ? "" : blockStart })));
       else {
         const after = newlines.filter((n) => n >= cursor).at(-1);
-        if (after !== undefined) keep.push({ at: after, line: "tv-block-start" });
+        if (after !== undefined) keep.push({ at: after, line: blockStart });
       }
     } else if (atEnd) {
       lines(breaks.map((t) => ({ t, line: "" })));
+    } else if (!block && border) {
+      // The border between two cells of a row; an empty cell written as one tag stands as its own box.
+      widgets.push({ from: g.from, to: g.to, widget: new Label("│", "tv-cell", TEXT.CELL_TIP) });
     } else if (beforeBlock.length || breaks.length > 1) {
       const after = breaks.filter((t) => !beforeBlock.includes(t));
       const anchor = after[0] ?? lastBlock;
       lines([
         ...beforeBlock.map((t) => ({ t, line: "" })),
-        ...(block && anchor ? [{ t: anchor, line: "tv-block-start" }] : []),
+        ...(block && anchor ? [{ t: anchor, line: blockStart }] : []),
         ...(block ? after.slice(1) : after).map((t) => ({ t, line: "" })),
       ]);
-    } else if (block || (lb && layout === "lines")) {
+    } else if (block || (lb && lay === "lines")) {
       const last = newlines.at(-1);
-      if (last !== undefined) keep.push({ at: last, line: block ? "tv-block-start" : "" });
+      if (last !== undefined) keep.push({ at: last, line: block ? blockStart : "" });
       else {
         widgets.push({ from: g.from, to: g.to, widget: new Label("", "tv-break") });
         if (block) starts.push(g.to);
@@ -489,7 +572,7 @@ function build(state, config, hooks, layout) {
     const wall = pages.length > 0 || g.tags.some((t) => config.blocks.includes(t.name));
     /** @type {Token[]} */
     const editable = [];
-    if (layout === "lines" && (atStart || atEnd || wall)) {
+    if (lay === "lines" && (atStart || atEnd || wall)) {
       let inBlock = !atStart;
       for (const t of g.tags) {
         if (config.blocks.includes(t.name)) inBlock = t.kind === "start";
@@ -502,6 +585,16 @@ function build(state, config, hooks, layout) {
         const prevCut = cuts.findLast((c) => (!c.widget || c.widget.cls === "tv-break") && c.to <= t.to) ?? (atStart ? { to: g.from } : null);
         const nextCut = cuts.find((c) => c.from >= t.to);
         if (prevCut) emptyLines.push({ from: prevCut.to, to: nextCut ? nextCut.from : g.to, at: t.to });
+      }
+    } else if (lay === "flow" && !atStart && (atEnd || wall)) {
+      // The flowing text draws no line break that ends a block, a page or the
+      // text, but the place behind it stays, so that text typed after Enter
+      // stands behind the break it wrote.
+      const closing = g.tags.find((t) => t.name === config.pageBreak || config.blocks.includes(t.name));
+      const last = g.tags.findLast((t) => t.name === config.lineBreak && t.kind === "empty" && (!closing || t.from < closing.from));
+      if (last) {
+        editable.push(last);
+        emptyLines.push({ from: last.to, to: last.to, at: last.to });
       }
     }
     const splits = [...cuts, ...editable.map((t) => ({ from: t.to, to: t.to, widget: null }))].sort((a, b) => a.from - b.from || a.to - b.to);
@@ -568,14 +661,49 @@ function build(state, config, hooks, layout) {
     if (to > at) visible(at, to);
   };
 
+  /** Whether the character data before token `i` lies beside a cell border, comments and processing instructions passed. @param {number} i */
+  const betweenCells = (i) => {
+    let k = i - 1;
+    while (tokens[k]?.kind === "comment" || tokens[k]?.kind === "pi") k--;
+    let j = i;
+    while (tokens[j]?.kind === "comment" || tokens[j]?.kind === "pi") j++;
+    const before = tokens[k];
+    const after = tokens[j];
+    return (!!before && cellTag(config, before) && before.kind !== "start") || (!!after && cellTag(config, after) && after.kind !== "end");
+  };
   const spots = hooks.openWork(text, state);
   let at = start;
   for (const [i, t] of tokens.entries()) {
     // The end tag of an empty mark was drawn with its start tag.
     if (t.from < at) continue;
-    if (t.from > at) characters(at, t.from);
+    // White space between two cells, or before the first and behind the last of a row, is layout like a source line end.
+    if (t.from > at && !text.slice(at, t.from).trim() && betweenCells(i)) hidePiece(at, t.from, null, true);
+    else if (t.from > at) characters(at, t.from);
     at = t.to;
     const next = tokens[i + 1];
+    if (t.kind === "start" && isCell(config, t.name) && next?.kind === "end" && next.name === t.name && next.from === t.to) {
+      // An empty cell is a box the caret stands in, so that typed text fills it.
+      hidePiece(t.from, t.to, t);
+      flush(first);
+      first = false;
+      hide(next.from, next.to, new Label("", "tv-cell-empty", TEXT.EMPTY_CELL_TIP), "markup", { from: t.from, to: next.to });
+      cells.push({ from: t.to, to: next.from });
+      lastVisible = "";
+      at = next.to;
+      continue;
+    }
+    if (t.kind === "empty" && isCell(config, t.name)) {
+      // A cell written as an empty element holds no place for text; it is seen and left to the XML view.
+      // It counts in the gap before it, so that a border stands there; right behind another empty cell
+      // no gap stands open, and the box carries the border itself.
+      const joined = !gap;
+      gap?.tags.push(t);
+      flush(first);
+      first = false;
+      hide(t.from, t.to, new Label(joined ? "│" : "", joined ? "tv-cell tv-cell-closed" : "tv-cell-empty", TEXT.CLOSED_CELL_TIP));
+      lastVisible = "";
+      continue;
+    }
     if (t.kind === "start" && isMark(config, t.name) && next?.kind === "end" && next.name === t.name && next.from === t.to) {
       // An empty mark is drawn as a narrow box in its colour in place of its
       // end tag, so that it is seen and the caret before the box stands in it.
@@ -585,9 +713,9 @@ function build(state, config, hooks, layout) {
       const attrs = text.slice(t.from + 1 + t.name.length, t.to - 1);
       const unlinked = !!config.missing?.(t.name, attrs);
       const open = spots.some((s) => s.from >= t.to && s.to <= next.from);
-      const tip = `Leere Auszeichnung „${markName(config, t.name)}“ (<${t.name}>) ohne Text${open ? ", noch offen" : ""}. Getippter Text kommt hinein; Rücktaste oder Entf entfernt sie.`;
+      const tip = say(open ? "textview.emptyMarkOpen" : "textview.emptyMark", { label: markName(config, t.name), name: t.name });
       const cls = `tv-empty tv-el-${t.name}${unlinked ? " tv-unlinked" : ""}${open ? " tv-open" : ""}`;
-      hide(next.from, next.to, new Label("", cls, tip), "markup", { from: t.from, to: next.to });
+      hide(next.from, next.to, new Label("", cls, tip, null, markData(config, t.name, attrs)), "markup", { from: t.from, to: next.to });
       marks.push({ name: t.name, attrs, openFrom: t.from, openTo: t.to, closeFrom: next.from, closeTo: next.to });
       lastVisible = "";
       at = next.to;
@@ -598,13 +726,17 @@ function build(state, config, hooks, layout) {
       flush(first);
       first = false;
       const content = text.slice(t.from + "<![CDATA[".length, t.to - "]]>".length);
-      hide(t.from, t.to, new Label(content, "tv-cdata", CDATA_TIP), "cdata");
+      hide(t.from, t.to, new Label(content, "tv-cdata", TEXT.CDATA_TIP), "cdata");
       lastVisible = content.slice(-1);
       continue;
     }
     const tag = t.kind === "start" || t.kind === "end" || t.kind === "empty";
     // Comments and processing instructions are hidden like tags but carry no layout.
     hidePiece(t.from, t.to, tag ? t : null);
+    if (tag && isCell(config, t.name)) {
+      if (t.kind === "start") openCells.push(t.to);
+      else if (t.kind === "end" && openCells.length) cells.push({ from: /** @type {number} */ (openCells.pop()), to: t.from });
+    }
     if (!tag || !isMark(config, t.name)) continue;
     if (t.kind === "start") stack.push({ name: t.name, attrs: text.slice(t.from + 1 + t.name.length, t.to - 1), openFrom: t.from, openTo: t.to });
     else if (t.kind === "end") {
@@ -626,13 +758,28 @@ function build(state, config, hooks, layout) {
     gap.to = text.length;
     const g = gap;
     gap = null;
-    hide(g.from, g.to, new Label(EMPTY_NOTE, "tv-head"));
+    // A main text without text that holds an empty block, as a new document
+    // does, gets one place inside that block where writing begins, behind the
+    // line breaks Enter wrote there.
+    let lines = 0;
+    const i = tokens.findIndex((t, k) => {
+      if (t.kind !== "start" || !config.blocks.includes(t.name)) return false;
+      for (lines = 0; tokens[k + 1 + lines]?.kind === "empty" && tokens[k + 1 + lines].name === config.lineBreak; lines++);
+      const close = tokens[k + 1 + lines];
+      return close?.kind === "end" && close.name === t.name && (lines > 0 || close.from === t.to);
+    });
+    if (i >= 0) {
+      const at = tokens[i + lines].to;
+      hide(g.from, at);
+      hide(at, g.to, new Label(emptyBlockNote(tokens[i].name), "tv-head"));
+      emptyLines.push({ from: at, to: at, at });
+    } else hide(g.from, g.to, new Label(TEXT.EMPTY_NOTE, "tv-head"));
   } else hide(end, text.length);
 
   for (const m of marks) {
     if (m.closeFrom <= m.openTo) continue;
     const unlinked = !!config.missing?.(m.name, m.attrs);
-    decos.push(Decoration.mark({ class: `tv-mark tv-el-${m.name}${unlinked ? " tv-unlinked" : ""}`, attributes: { "data-el": m.name } }).range(m.openTo, m.closeFrom));
+    decos.push(Decoration.mark({ class: `tv-mark tv-el-${m.name}${unlinked ? " tv-unlinked" : ""}`, attributes: markData(config, m.name, m.attrs) }).range(m.openTo, m.closeFrom));
   }
   // Open spots: orange, with their delimiters hidden and badges in place of
   // their marker where configured. The patterns and delimiters come from the
@@ -660,11 +807,11 @@ function build(state, config, hooks, layout) {
     }
     for (const { b, from, to } of marked) if (!isHidden(from, to)) hide(from, to, new Label(b.text, "tv-badge", b.tip), "badge");
   }
-  return finish(decos, hidden, marks, { from: start, to: end }, tokens, blocked, starts, gaps, emptyLines);
+  return finish(decos, hidden, marks, { from: start, to: end }, tokens, blocked, starts, gaps, emptyLines, cells);
 }
 
-/** @param {any[]} decos @param {Hidden[]} hidden @param {Mark[]} marks @param {{ from: number, to: number } | null} root @param {Token[]} tokens @param {Blocked[]} blocked @param {number[]} starts @param {Gap[]} gaps @param {EmptyLine[]} emptyLines */
-function finish(decos, hidden, marks, root, tokens, blocked, starts, gaps, emptyLines) {
+/** @param {any[]} decos @param {Hidden[]} hidden @param {Mark[]} marks @param {{ from: number, to: number } | null} root @param {Token[]} tokens @param {Blocked[]} blocked @param {number[]} starts @param {Gap[]} gaps @param {EmptyLine[]} emptyLines @param {{ from: number, to: number }[]} cells */
+function finish(decos, hidden, marks, root, tokens, blocked, starts, gaps, emptyLines, cells) {
   const replaced = hidden.filter((h) => h.to > h.from).sort((a, b) => a.from - b.from);
   return {
     deco: Decoration.set(decos, true),
@@ -677,6 +824,7 @@ function finish(decos, hidden, marks, root, tokens, blocked, starts, gaps, empty
     starts,
     gaps,
     emptyLines,
+    cells: cells.sort((a, b) => a.from - b.from),
   };
 }
 
@@ -842,13 +990,17 @@ function opensLine(built, doc, a) {
   return h ? h.shows === "\n" : doc.sliceString(a - 1, a) === "\n";
 }
 
+/** Whether `p` lies in the content of a cell, its tags excluded. @param {Built} built @param {number} p */
+const inCell = (built, p) => built.cells.some((c) => p >= c.from && p <= c.to);
+
 /** The drawn empty line that contains `p`, or null. @param {Built} built @param {number} p */
 const emptyLineAt = (built, p) => built.emptyLines.find((e) => p >= e.from && p <= e.to) ?? null;
 
 /** The first place where text can stand: a leading empty line before the first visible text, else the first visible text. @param {Built} built @param {EditorState["doc"]} doc */
 function startPos(built, doc) {
   const first = firstText(built, doc, /** @type {{ from: number, to: number }} */ (built.root).from);
-  if (first < 0) return -1;
+  // Without text the place in an empty block is the only one, where there is one.
+  if (first < 0) return built.emptyLines[0]?.at ?? -1;
   const leading = built.emptyLines[0];
   return leading && leading.at < first ? leading.at : first;
 }
@@ -1044,15 +1196,15 @@ function heldIn(built, config, doc, from, to) {
     if (t.kind === "end" && opened.includes(t.name)) continue;
     if (t.kind === "start") opened.push(t.name);
     const item =
-      t.kind === "comment" || t.kind === "cdata" || t.kind === "pi" ? QUIET[t.kind]
-      : t.name === config.lineBreak ? `einen Zeilenumbruch (${tagName(t)})`
-      : t.name === config.pageBreak ? `einen Seitenumbruch (${tagName(t)})`
-      : `Auszeichnung (${tagName(t)})`;
+      t.kind === "comment" || t.kind === "cdata" || t.kind === "pi" ? quietName(t.kind)
+      : t.name === config.lineBreak ? say("textview.heldLineBreak", { tag: tagName(t) })
+      : t.name === config.pageBreak ? say("textview.heldPageBreak", { tag: tagName(t) })
+      : say("textview.heldMarkup", { tag: tagName(t) });
     found.push({ at: t.from, item });
   }
   for (let i = firstEndingAfter(built.hidden, from); i < built.hidden.length && built.hidden[i].from < to; i++) {
     const h = built.hidden[i];
-    if (h.kind === "reference") found.push({ at: h.from, item: `einen Zeichenverweis (${doc.sliceString(h.from, h.to)})` });
+    if (h.kind === "reference") found.push({ at: h.from, item: t("textview.heldReference", { reference: doc.sliceString(h.from, h.to) }) });
   }
   return [...new Set(found.sort((x, y) => x.at - y.at).map((f) => f.item))];
 }
@@ -1067,8 +1219,8 @@ function removedSource(built, ranges) {
       if (t.kind !== "end" && t.from >= from && t.to <= to && !names.includes(tagName(t))) names.push(tagName(t));
     }
   }
-  if (!names.length) return "nur Leerraum des Quelltexts";
-  return names.length === 1 ? `das Element ${names[0]}` : `die Elemente ${listed(names)}`;
+  if (!names.length) return t("textview.onlySpace");
+  return names.length === 1 ? t("textview.theElement", { name: names[0] }) : t("textview.theElements", { names: listed(names) });
 }
 
 /**
@@ -1085,7 +1237,7 @@ function placeFor(built, doc, p) {
   const root = built.root;
   if (!root) return p;
   const first = startPos(built, doc);
-  if (first < 0) return NO_TEXT;
+  if (first < 0) return TEXT.NO_TEXT;
   if (p < root.from) return p;
   const empty = emptyLineAt(built, p);
   if (empty) return empty.at;
@@ -1123,15 +1275,28 @@ function canWriteAt(built, doc, p) {
  */
 function placeProblem(built, config, p) {
   const root = built.root;
-  if (!root || p < root.from || p > root.to) return REFUSED_OUTSIDE;
+  if (!root || p < root.from || p > root.to) return TEXT.REFUSED_OUTSIDE;
   const t = around(built.tokens, p);
   if (t) {
-    if (t.kind === "comment" || t.kind === "pi" || t.kind === "cdata") return INSIDE[t.kind];
-    return isMark(config, t.name) ? REFUSED : markupHere("geschrieben", tagName(t));
+    if (t.kind === "comment" || t.kind === "pi" || t.kind === "cdata") return inside(t.kind);
+    return isMark(config, t.name) ? TEXT.REFUSED : markupHere("written", tagName(t));
   }
+  // Between two cells, before the first or behind the last of a row, text would stand in the row and in no cell.
+  // Comments and processing instructions between the place and a tag do not count.
+  const quiet = (/** @type {Token | undefined} */ t) => t?.kind === "comment" || t?.kind === "pi";
+  let i = firstEndingAfter(built.tokens, p);
+  let k = i - 1;
+  while (quiet(built.tokens[k])) k--;
+  while (quiet(built.tokens[i])) i++;
+  const prev = built.tokens[k];
+  const next = built.tokens[i];
+  // The box of a cell written as an empty element is where the person meant to write.
+  const closed = [prev, next].find((t) => t?.kind === "empty" && cellTag(config, t));
+  if (closed) return closedCell(closed.name);
+  if ((prev && cellTag(config, prev) && prev.kind !== "start") || (next && cellTag(config, next) && next.kind !== "end")) return cellBorder("written");
   const h = around(built.hidden, p);
-  if (h) return h.kind === "markup" ? sourceHere("geschrieben") : INSIDE[h.kind];
-  if (built.blocked.some((b) => b.from < p && (p < b.to || (p === b.to && !b.closed)))) return UNWRITABLE;
+  if (h) return h.kind === "markup" ? sourceHere("written") : inside(h.kind);
+  if (built.blocked.some((b) => b.from < p && (p < b.to || (p === b.to && !b.closed)))) return TEXT.UNWRITABLE;
   return "";
 }
 
@@ -1144,16 +1309,15 @@ function placeProblem(built, config, p) {
  * visible text that is selected whole. `back` says on which side of the
  * caret a keystroke removes, and is null for a selection.
  * @param {Built} built @param {TextViewConfig} config @param {EditorState["doc"]} doc
- * @param {number} from @param {number} to @param {"gelöscht" | "geschrieben"} verb @param {boolean | null} back
+ * @param {number} from @param {number} to @param {"deleted" | "written"} verb @param {boolean | null} back
  */
 function rangeProblem(built, config, doc, from, to, verb, back, own = false) {
   const root = built.root;
-  if (!root || from < root.from || to > root.to) return REFUSED_OUTSIDE;
+  if (!root || from < root.from || to > root.to) return TEXT.REFUSED_OUTSIDE;
   // What a keystroke beside the caret says, and whether the arrow key passes it there.
-  const side = back ? "Vor" : "Hinter";
   const passes = back ? firstText(built, doc, root.from) < from : lastText(built, doc) > to;
-  const arrow = passes ? ` Die Pfeiltaste nach ${back ? "links" : "rechts"} geht darüber hinweg.` : "";
-  const beside = (/** @type {string} */ what) => `Nichts gelöscht: ${side} der Einfügemarke steht ${what}.${arrow}${SOURCE}`;
+  const arrow = passes ? ` ${t(back ? "textview.arrowLeft" : "textview.arrowRight")}` : "";
+  const beside = (/** @type {string} */ what) => `${nothing("deleted")}: ${t(back ? "textview.before" : "textview.after", { what })}${arrow}${TEXT.SOURCE}`;
 
   /** @type {Token[]} */
   const quiet = [];
@@ -1177,23 +1341,27 @@ function rangeProblem(built, config, doc, from, to, verb, back, own = false) {
   unmatched.push(...stack);
   // The one nearest the caret is named.
   const nearest = (/** @type {Token[]} */ list) => [...list].sort((a, b) => (back ? b.from - a.from : a.from - b.from))[0];
+  // A cell is neither cut nor removed here, so a row keeps its cells.
+  for (let i = firstEndingAfter(built.tokens, from); i < built.tokens.length && built.tokens[i].from < to; i++) {
+    if (cellTag(config, built.tokens[i])) return cellBorder(verb);
+  }
   if (quiet.length) {
     if (back === null) {
-      const names = [...new Set(quiet.map((t) => QUIET[/** @type {keyof typeof QUIET} */ (t.kind)]))];
-      return `Nichts ${verb}: Die Auswahl enthält ${listed(names)}, und die Textansicht entfernt so etwas nicht.${SOURCE}`;
+      const names = [...new Set(quiet.map((q) => quietName(q.kind)))];
+      return `${nothing(verb)}: ${t("textview.selectionHolds", { names: listed(names) })}${TEXT.SOURCE}`;
     }
-    return beside(BESIDE[/** @type {keyof typeof BESIDE} */ (nearest(quiet).kind)]);
+    return beside(besideName(nearest(quiet).kind));
   }
   if (unmatched.length) {
-    const t = nearest(unmatched);
-    if (isMark(config, t.name)) return REFUSED;
-    return back === null ? markupHere(verb, tagName(t)) : beside(`Auszeichnung, die die Textansicht nicht zeigt (${tagName(t)})`);
+    const near = nearest(unmatched);
+    if (isMark(config, near.name)) return TEXT.REFUSED;
+    return back === null ? markupHere(verb, tagName(near)) : beside(t("textview.besideMarkup", { tag: tagName(near) }));
   }
   // An end in hidden source that is no tag: indentation, a reference, a badge.
   // The view's own reading of a key (`own`) ends where its white space ends
   // and never cuts a reference or badge, so it is exempt.
   if (!own && (around(built.hidden, from) || around(built.hidden, to))) {
-    return back === null ? `Nichts ${verb}: Die Auswahl endet in Quelltext, den die Textansicht nicht zeigt.${SOURCE}` : sourceHere(verb);
+    return back === null ? `${nothing(verb)}: ${t("textview.selectionEndsHidden")}${TEXT.SOURCE}` : sourceHere(verb);
   }
   const drawn = (/** @type {{ start: Token, end: Token }} */ e) =>
     e.start.name === config.lineBreak ||
@@ -1202,7 +1370,7 @@ function rangeProblem(built, config, doc, from, to, verb, back, own = false) {
   const unseen = elements.find((e) => !drawn(e));
   if (unseen) return elementLost(verb, unseen.start.name);
   if (!elements.length && !visibleIn(built, from, to)) {
-    return back === null ? `Nichts ${verb}: Die Auswahl enthält nur Quelltext, den die Textansicht nicht zeigt.${SOURCE}` : beside("nur Leerraum des Quelltexts, den die Textansicht nicht zeigt");
+    return back === null ? `${nothing(verb)}: ${t("textview.selectionOnlyHidden")}${TEXT.SOURCE}` : beside(t("textview.besideSpace"));
   }
   return "";
 }
@@ -1322,11 +1490,11 @@ export function textView(config, hooks, layout) {
    */
   const examine = (tr, built, list, back, caret) => {
     const { doc } = tr.startState;
-    const given = GIVEN.find(([event]) => tr.isUserEvent(event))?.[1] ?? "eingegebene";
+    const given = GIVEN.find(([event]) => tr.isUserEvent(event))?.[1] ?? "typed";
     const insertions = list.filter((c) => c.raw).length;
     /** Why a character at `index` of the `nth` insertion is refused. @param {string} raw @param {number} index @param {number} nth @param {string} code */
     const forbidden = (raw, index, nth, code) =>
-      `Nichts geschrieben: Der ${given} Text enthält ${insertions > 1 ? `an der ${nth}. von ${insertions} Stellen ` : ""}als ${[...raw.slice(0, index)].length + 1}. Zeichen ${code}, und XML 1.0 erlaubt dieses Zeichen nicht.`;
+      `${nothing("written")}: ${t(insertions > 1 ? `textview.forbiddenAt.${given}` : `textview.forbidden.${given}`, { nth, insertions, position: [...raw.slice(0, index)].length + 1, code })}`;
     let refusal = "";
     /** @type {{ from: number, to: number, insert: string, raw: string, nth: number }[]} */
     const changes = [];
@@ -1350,21 +1518,21 @@ export function textView(config, hooks, layout) {
         at = place;
       } else {
         if (raw && built.root && fromA >= built.root.from && toA <= built.root.to && !canWriteAt(built, doc, fromA)) {
-          refusal = BETWEEN;
+          refusal = TEXT.BETWEEN;
           break;
         }
-        refusal = rangeProblem(built, config, doc, fromA, toA, raw ? "geschrieben" : "gelöscht", back, caret !== null);
+        refusal = rangeProblem(built, config, doc, fromA, toA, raw ? "written" : "deleted", back, caret !== null);
         if (refusal) break;
       }
       // Every place written to is checked after it was moved, against the tokens of the scanner.
       if (raw) refusal = placeProblem(built, config, at);
       // White space written right behind a line end of the source would be its indentation, which is not drawn.
-      if (!refusal && /^[ \t]/.test(raw) && !tr.isUserEvent("input.linebreak") && /\n[ \t]*$/.test(doc.sliceString(Math.max(0, at - 200), at))) refusal = INDENTATION;
+      if (!refusal && /^[ \t]/.test(raw) && !tr.isUserEvent("input.linebreak") && /\n[ \t]*$/.test(doc.sliceString(Math.max(0, at - 200), at))) refusal = TEXT.INDENTATION;
       if (refusal) break;
       let safe = tr.isUserEvent("input.linebreak") ? raw : escapeText(raw);
       // A line break in pasted or dropped text is in the lines layout what Enter
       // writes; in the flowing text it stays a line end of the source, a space.
-      if (layout === "lines" && (tr.isUserEvent("input.paste") || tr.isUserEvent("input.drop")) && safe.includes("\n")) {
+      if (layout === "lines" && (tr.isUserEvent("input.paste") || tr.isUserEvent("input.drop")) && safe.includes("\n") && !inCell(built, at)) {
         const indent = /^[ \t]*/.exec(doc.lineAt(at).text)?.[0] ?? "";
         safe = safe.replace(/\r?\n/g, `${tr.startState.lineBreak}${indent}<${config.lineBreak}/>`);
       }
@@ -1387,7 +1555,7 @@ export function textView(config, hooks, layout) {
           if (!loneHalf(next, i)) continue;
           const code = codeOf(next.sliceString(i, i + 1).charCodeAt(0));
           // Inserted text is escaped only in &, < and >, so an offset inside it is an offset of the raw text.
-          refusal = i >= a && i < b && c.insert === c.raw ? forbidden(c.raw, i - a, c.nth, code) : `Nichts ${c.raw ? "geschrieben" : "gelöscht"}: Danach stünde im Text die Hälfte ${code} eines Zeichens ohne die andere, und XML 1.0 erlaubt das nicht.`;
+          refusal = i >= a && i < b && c.insert === c.raw ? forbidden(c.raw, i - a, c.nth, code) : `${nothing(c.raw ? "written" : "deleted")}: ${t("textview.loneHalf", { code })}`;
         }
         if (refusal) break;
         // Every change lies in character data, so a run that reaches into it stands there.
@@ -1395,7 +1563,7 @@ export function textView(config, hooks, layout) {
         const window = next.sliceString(lo, Math.min(next.length, Math.max(a, b) + 2));
         for (let k = window.indexOf("]]>"); k >= 0 && !refusal; k = window.indexOf("]]>", k + 1)) {
           const s = lo + k;
-          if (s < Math.max(a + 1, b) && s + 3 > a) refusal = cdataEnd(c.raw ? "geschrieben" : "gelöscht");
+          if (s < Math.max(a + 1, b) && s + 3 > a) refusal = cdataEnd(c.raw ? "written" : "deleted");
         }
         if (refusal) break;
       }
@@ -1409,7 +1577,7 @@ export function textView(config, hooks, layout) {
       const next = rewritten ? tr.startState.update({ changes: specs, filter: false }).state : tr.state;
       const after = info(next);
       if (after && !next.doc.eq(doc) && drawnText(after, next.doc) === drawnText(built, doc)) {
-        return { refusal: unchanged(insertions ? "geschrieben" : "gelöscht", removedSource(built, changes)) };
+        return { refusal: unchanged(insertions ? "written" : "deleted", removedSource(built, changes)) };
       }
     }
     if (!rewritten) return { out: tr };
@@ -1437,7 +1605,7 @@ export function textView(config, hooks, layout) {
       queueMicrotask(() => hooks.onRefuse(message));
       return [];
     };
-    if (!CHECKED_EDITS.some((e) => tr.isUserEvent(e))) return refuse(REFUSED_COMMAND);
+    if (!CHECKED_EDITS.some((e) => tr.isUserEvent(e))) return refuse(TEXT.REFUSED_COMMAND);
     /** @type {{ from: number, to: number, raw: string }[]} */
     const asked = [];
     tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => asked.push({ from: fromA, to: toA, raw: inserted.toString() }));
@@ -1494,7 +1662,7 @@ export function textView(config, hooks, layout) {
     if (layout === "flow" && tr.isUserEvent("input.linebreak")) {
       const next = result.out === tr ? tr.state : tr.startState.update({ ...result.out, filter: false }).state;
       const after = info(next);
-      if (after && drawnText(after, next.doc) === drawnText(built, doc)) queueMicrotask(() => (hooks.onNote ?? hooks.onRefuse)(FLOW_BREAK));
+      if (after && drawnText(after, next.doc) === drawnText(built, doc)) queueMicrotask(() => (hooks.onNote ?? hooks.onRefuse)(TEXT.FLOW_BREAK));
     }
     return result.out;
   });
@@ -1508,7 +1676,7 @@ export function textView(config, hooks, layout) {
     if (!undo && !u.transactions.some((tr) => tr.isUserEvent("redo"))) return;
     const before = info(u.startState);
     const after = info(u.state);
-    if (before && after && drawnText(before, u.startState.doc) === drawnText(after, u.state.doc)) (hooks.onNote ?? hooks.onRefuse)(undo ? UNDONE : REDONE);
+    if (before && after && drawnText(before, u.startState.doc) === drawnText(after, u.state.doc)) (hooks.onNote ?? hooks.onRefuse)(undo ? TEXT.UNDONE : TEXT.REDONE);
   });
 
   /** Enter on a marked passage opens its card; elsewhere it starts a new line of the transcription. */
@@ -1520,10 +1688,14 @@ export function textView(config, hooks, layout) {
       hooks.onMarkKey(mark);
       return true;
     }
+    const built = info(state);
+    if (built && inCell(built, sel.from)) {
+      hooks.onRefuse(TEXT.CELL_LINE);
+      return true;
+    }
     const line = state.doc.lineAt(sel.from);
     const indent = /^[ \t]*/.exec(line.text)?.[0] ?? "";
     const one = `${state.lineBreak}${indent}<${config.lineBreak}/>`;
-    const built = info(state);
     let double = false;
     if (layout === "lines" && sel.empty && built && opensBlock(built, sel.from)) {
       const prevWall = built.tokens.findLast((t) => (t.name === config.pageBreak || config.blocks.includes(t.name)) && t.to <= sel.from);
@@ -1541,6 +1713,8 @@ export function textView(config, hooks, layout) {
       guard,
       unseen,
       Prec.high(keymap.of([
+        // Tab would indent source lines the view hides, so it does nothing here; Escape and then Tab leave the editor.
+        { key: "Tab", run: () => true },
         { key: "Enter", run: enter },
         { key: "Shift-Enter", run: enter },
         ...arrows,
@@ -1549,7 +1723,7 @@ export function textView(config, hooks, layout) {
       // Copying gives the text as read, without tags and source indentation.
       EditorView.clipboardOutputFilter.of((text) => plainText(text)),
       EditorView.editorAttributes.of({ class: `cm-textview cm-textview-${layout}` }),
-      EditorView.contentAttributes.of({ "aria-label": "Text ohne Auszeichnungen" }),
+      EditorView.contentAttributes.of({ "aria-label": t("textview.label") }),
     ],
     info,
     markAt,

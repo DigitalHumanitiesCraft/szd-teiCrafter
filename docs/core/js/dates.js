@@ -4,9 +4,11 @@
 // is left to the user. German, English and French forms are read, as the
 // letters of an edition mix them. A date the text leaves incomplete, such as
 // „am 10.“, „8.Oktober“, „27.6.44“ or „im Herbst“, is completed from the date
-// of the document when one is given, and reported as inferred. Nothing here
-// knows an edition.
+// of the document when one is given, and reported as inferred. An edition may
+// add month names of further languages as data. Nothing here knows an
+// edition.
 
+/** @type {Record<string, number>} */
 const MONTHS = {
   januar: 1, jänner: 1, jaenner: 1, jan: 1, january: 1, janvier: 1, janv: 1,
   februar: 2, feber: 2, feb: 2, febr: 2, february: 2, février: 2, fevrier: 2, févr: 2,
@@ -31,8 +33,11 @@ const SEASONS = {
 };
 const RELATIVE = { vorgestern: -2, gestern: -1, heute: 0, morgen: 1, übermorgen: 2, yesterday: -1, today: 0, tomorrow: 1, hier: -1, aujourd: 0, demain: 1 };
 
-const alternatives = (/** @type {object} */ table) => Object.keys(table).sort((a, b) => b.length - a.length).join("|");
-const MONTH = `(${alternatives(MONTHS)})\\.?(?![\\p{L}])`;
+/** Words around a date that say nothing about it, so they are no part of the selection left unread. */
+const FILLERS = new Set(["den", "dem", "am", "im", "vom", "von", "the", "of", "on", "de", "du", "le", "la", "à", "d", "l"]);
+
+const escapeWord = (/** @type {string} */ w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const alternatives = (/** @type {object} */ table) => Object.keys(table).sort((a, b) => b.length - a.length).map(escapeWord).join("|");
 const ROMAN = `(${alternatives(ROMANS)})(?![\\p{L}])\\.?`;
 const SEASON = `(?<![\\p{L}])(${alternatives(SEASONS)})(?![\\p{L}])`;
 const YEAR = "(\\d{4})(?!\\d)";
@@ -41,6 +46,10 @@ const DAY = "(?<!\\d)(\\d{1,2})\\.";
 /** A day before a month name: with a dot, an ordinal ending or nothing. */
 const DAY_NAMED = "(?<![\\d.])(\\d{1,2})(?:st|nd|rd|th|er)?\\.?";
 const DASH = "\\s*(?:[-–—]|bis)\\s*";
+/** A selection that is a day alone: „am 10.“, „30“, „the 30th“. */
+const BARE_DAY = /^\s*(?:am|den|vom|le|du|the|on(?:\s+the)?)?\s*(\d{1,2})(?:st|nd|rd|th|d|er)?\.?\s*$/iu;
+/** Whether a selection names a day alone, without month and year. @param {string} text */
+export const isBareDay = (text) => BARE_DAY.test(text.replace(/<[^>]*>/g, " "));
 
 const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
 const daysIn = (/** @type {number} */ y, /** @type {number} */ m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -71,7 +80,6 @@ function iso(y, m, d) {
  */
 
 const low = (/** @type {string} */ s) => s.toLowerCase();
-const month = (/** @type {string} */ s) => MONTHS[/** @type {keyof typeof MONTHS} */ (low(s))];
 const roman = (/** @type {string} */ s) => ROMANS[/** @type {keyof typeof ROMANS} */ (low(s))];
 /** @param {string} value @returns {ReadDate | null} */
 const when = (value) => (value ? { form: "when", when: value } : null);
@@ -92,23 +100,35 @@ function season(name, y) {
 }
 
 /**
- * Patterns in the order they are tried, each turning a match into a value.
- * The forms with their year come first; the forms that need the document date
- * follow and are skipped without one.
- * @type {[RegExp, (m: RegExpExecArray, ctx: DateContext | null) => ReadDate | null | undefined][]}
- * a reader returns undefined when it needs a document date it was not given
+ * @typedef {[RegExp, (m: RegExpExecArray, ctx: DateContext | null) => ReadDate | null | undefined][]} Rules
+ * patterns in the order they are tried, each turning a match into a value; a
+ * reader returns undefined when it needs a document date it was not given
  */
-const RULES = [
+
+/**
+ * The rules for a table of month names. The forms with their year come first;
+ * the forms that need the document date follow and are skipped without one.
+ * @param {Record<string, number>} table
+ * @returns {Rules}
+ */
+const rulesFor = (table) => {
+  const MONTH = `(${alternatives(table)})\\.?(?![\\p{L}])`;
+  const month = (/** @type {string} */ s) => table[low(s)];
+  return [
   // 4.–6. Mai 1935
   [new RegExp(`${DAY}${DASH}${DAY}\\s*${MONTH}\\s*${YEAR}`, "iu"), (m) => range(iso(+m[4], month(m[3]), +m[1]), iso(+m[4], month(m[3]), +m[2]))],
   // 1924–1926
   [new RegExp(`(?<!\\d)${YEAR}${DASH}${YEAR}`, "u"), (m) => range(iso(+m[1]), iso(+m[2]))],
+  // 1934/35, 1934/1935: the two years one season or office spans
+  [/(?<!\d)(\d{4})\/(\d{2}|\d{4})(?!\d)/u, (m) => range(iso(+m[1]), iso(m[2].length === 2 ? Math.floor(+m[1] / 100) * 100 + +m[2] : +m[2]))],
+  // Mai bis Juli 1934, May–July 1934: months of one year
+  [new RegExp(`(?<![\\p{L}])${MONTH}${DASH}${MONTH}\\s*${YEAR}`, "iu"), (m) => range(iso(+m[3], month(m[1])), iso(+m[3], month(m[2])))],
   // 1935-01-04
   [/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/u, (m) => when(iso(+m[1], +m[2], +m[3]))],
   // 4. Januar 1935, 4.Januar 1935, 3 Juni 1936, 29th June, 1934, 10 Juillet 1939
   [new RegExp(`${DAY_NAMED}\\s*(?:of\\s+|de\\s+)?${MONTH},?\\s*${YEAR}`, "iu"), (m) => when(iso(+m[3], month(m[2]), +m[1]))],
-  // June 6th. 1944, October 31, 1938
-  [new RegExp(`(?<![\\p{L}])${MONTH}\\s*(\\d{1,2})(?:st|nd|rd|th)?\\.?,?\\s*${YEAR}`, "iu"), (m) => when(iso(+m[3], month(m[1]), +m[2]))],
+  // June 6th. 1944, October 31, 1938, Sept. 22d 1828, September-15th-1828, Nov 10 - 1828
+  [new RegExp(`(?<![\\p{L}])${MONTH}[\\s-]*(\\d{1,2})(?:st|nd|rd|th|d)?\\.?,?\\s*(?:[-–]\\s*)?${YEAR}`, "iu"), (m) => when(iso(+m[3], month(m[1]), +m[2]))],
   // 18.VI.1930, 15. III 1940
   [new RegExp(`${DAY}\\s*${ROMAN}\\s*${YEAR}`, "iu"), (m) => when(iso(+m[3], roman(m[2]), +m[1]))],
   // 4.1.1935, 04.01.1935
@@ -140,9 +160,13 @@ const RULES = [
     const d = new Date(Date.UTC(ctx.year, ctx.month - 1, ctx.day + RELATIVE[/** @type {keyof typeof RELATIVE} */ (low(m[1]))]));
     return inferred(when(iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate())));
   }],
-  // am 10., den 10: a selection that is a day alone, in the month of the document
-  [/^\s*(?:am|den|vom|le|du)?\s*(\d{1,2})\.?\s*$/iu, (m, ctx) => (ctx?.month ? inferred(when(iso(ctx.year, ctx.month, +m[1]))) : undefined)],
-];
+  // am 10., den 10, the 30th: a selection that is a day alone, in the month of the document
+  [BARE_DAY, (m, ctx) => (ctx?.month ? inferred(when(iso(ctx.year, ctx.month, +m[1]))) : undefined)],
+  ];
+};
+const RULES = rulesFor(MONTHS);
+/** The rules with the month names of an edition, built once per table. @type {WeakMap<object, Rules>} */
+const extended = new WeakMap();
 
 /**
  * The document date as a context for incomplete dates, from an ISO value.
@@ -160,11 +184,17 @@ export function dateContext(value) {
  * text, such as a line break inside the selection, is read as space.
  * @param {string} text
  * @param {DateContext | null} [ctx] the date of the document, for incomplete dates
+ * @param {Record<string, number>} [extra] month names of an edition beside those of the core, in lower case
  * @returns {ParsedDate | null}
  */
-export function parseDate(text, ctx = null) {
+export function parseDate(text, ctx = null, extra = undefined) {
   const plain = text.replace(/<[^>]*>/g, (tag) => " ".repeat(tag.length));
-  for (const [pattern, read] of RULES) {
+  let rules = RULES;
+  if (extra && Object.keys(extra).length) {
+    if (!extended.has(extra)) extended.set(extra, rulesFor({ ...MONTHS, ...extra }));
+    rules = /** @type {Rules} */ (extended.get(extra));
+  }
+  for (const [pattern, read] of rules) {
     const m = pattern.exec(plain);
     if (!m) continue;
     const value = read(m, ctx);
@@ -175,4 +205,15 @@ export function parseDate(text, ctx = null) {
     return value && { ...value, at: { from: m.index, to: m.index + m[0].length } };
   }
   return null;
+}
+
+/**
+ * What a selection holds beside the words its date was read from: the words
+ * and digits outside the part read, apart from words such as „den“ or „of“
+ * that say nothing about a date; "" when nothing is left unread.
+ * @param {string} text the selection @param {{ from: number, to: number }} at the part read
+ */
+export function unreadPart(text, at) {
+  const rest = `${text.slice(0, at.from)} ${text.slice(at.to)}`.replace(/<[^>]*>/g, " ");
+  return (rest.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !FILLERS.has(w.toLowerCase())).join(" ");
 }

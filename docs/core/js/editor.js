@@ -28,11 +28,16 @@ import {
   RangeSetBuilder,
   searchKeymap,
   setDiagnostics,
+  StateField,
   syntaxHighlighting,
   tags,
   ViewPlugin,
   xml,
 } from "../vendor/codemirror/codemirror.js";
+import { t } from "./labels.js";
+
+/** Ctrl+Shift+Z repeats as Ctrl+Y does, as many programs have it; on macOS the history binds it already. */
+export const redoAgain = { key: "Mod-Shift-z", run: /** @type {any} */ (historyKeymap.find((k) => k.key === "Mod-y")).run, preventDefault: true };
 
 const highlight = HighlightStyle.define([
   { tag: tags.tagName, color: "var(--blue)", fontWeight: "600" },
@@ -64,7 +69,9 @@ const chrome = EditorView.theme({
   ".cm-matchingBracket": { backgroundColor: "color-mix(in oklch, var(--blue) 20%, transparent)", outline: "none" },
   ".cm-tooltip, .cm-panels": { backgroundColor: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)" },
   ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "var(--blue)", color: "var(--bg)" },
-  ".cm-panels input, .cm-panels button": { color: "var(--text)" },
+  // The search panel draws its buttons on a light gradient of its own, which
+  // left the light text of the dark scheme unreadable.
+  ".cm-panels input, .cm-panels button": { color: "var(--text)", backgroundImage: "none" },
 
   // The text view (js/textview.js): a reading measure in a text face, markup
   // drawn as underlines and badges. Line decorations use padding, because
@@ -80,6 +87,7 @@ const chrome = EditorView.theme({
   },
   "&.cm-textview .cm-line": { paddingInline: "0" },
   ".tv-block-start": { paddingTop: "0.75em" },
+  ".tv-group-start": { paddingTop: "1.75em" },
   // Widgets stay inline: CodeMirror puts buffers beside a widget, which would
   // add an empty line after a block. The page line draws its own hairline.
   ".tv-page-line": {
@@ -98,17 +106,20 @@ const chrome = EditorView.theme({
   },
   ".tv-head": { fontFamily: "var(--font-ui)", fontSize: "0.8rem", fontStyle: "italic", color: "var(--muted)" },
   ".tv-break": { display: "block" },
-  ".tv-mark": { textUnderlineOffset: "0.22em", textDecorationThickness: "2px" },
-  ".tv-el-persName": { textDecorationLine: "underline", textDecorationColor: "var(--blue)" },
+  // A mark of an element without a look of its own, such as measure, rs or
+  // seg: a thin grey dotted underline, quieter than the kinds below and apart
+  // from the orange of open work. Each kind below sets every part of its line.
+  ".tv-mark": { textUnderlineOffset: "0.22em", textDecorationLine: "underline", textDecorationStyle: "dotted", textDecorationColor: "var(--muted)", textDecorationThickness: "1px" },
+  ".tv-el-persName": { textDecorationLine: "underline", textDecorationStyle: "solid", textDecorationColor: "var(--blue)", textDecorationThickness: "2px" },
   ".tv-el-placeName": { textDecorationLine: "underline", textDecorationStyle: "double", textDecorationColor: "var(--blue)", textDecorationThickness: "1px" },
   // Organisations: a broad translucent underline, apart from persons by its shape.
-  ".tv-el-orgName": { textDecorationLine: "underline", textDecorationColor: "color-mix(in oklch, var(--blue) 45%, transparent)", textDecorationThickness: "4px" },
-  ".tv-el-date": { textDecorationLine: "underline", textDecorationColor: "var(--muted)", textDecorationThickness: "1px" },
-  // Not yet linked: grey and wavy, so the difference does not rest on colour alone.
+  ".tv-el-orgName": { textDecorationLine: "underline", textDecorationStyle: "solid", textDecorationColor: "color-mix(in oklch, var(--blue) 45%, transparent)", textDecorationThickness: "4px" },
+  ".tv-el-date": { textDecorationLine: "underline", textDecorationStyle: "solid", textDecorationColor: "var(--muted)", textDecorationThickness: "1px" },
+  ".tv-el-del": { textDecorationLine: "line-through", textDecorationStyle: "solid", textDecorationColor: "currentColor", textDecorationThickness: "1px" },
+  ".tv-el-add": { textDecorationLine: "none", position: "relative", top: "-0.45em", fontSize: "0.85em" },
+  ".tv-el-unclear": { textDecorationLine: "underline", textDecorationStyle: "dotted", textDecorationColor: "var(--text)", textDecorationThickness: "2px" },
+  // Not yet linked: grey and wavy over the line of its kind, so the difference does not rest on colour alone. It follows the kinds, so that it wins over them.
   ".tv-unlinked": { textDecorationColor: "var(--muted)", textDecorationStyle: "wavy", textDecorationThickness: "1px" },
-  ".tv-el-del": { textDecorationLine: "line-through", textDecorationThickness: "1px" },
-  ".tv-el-add": { position: "relative", top: "-0.45em", fontSize: "0.85em" },
-  ".tv-el-unclear": { textDecorationLine: "underline", textDecorationStyle: "dotted", textDecorationColor: "var(--text)" },
   // Orange always means still open in the text view.
   ".tv-open": {
     textDecorationLine: "underline",
@@ -146,6 +157,41 @@ const chrome = EditorView.theme({
   ".tv-empty.tv-el-del, .tv-empty.tv-el-add, .tv-empty.tv-el-unclear": { borderColor: "var(--text)" },
   ".tv-empty.tv-unlinked": { borderColor: "var(--muted)", borderStyle: "dashed" },
   ".tv-empty.tv-open": { borderColor: "var(--orange)", backgroundColor: "color-mix(in oklch, var(--orange) 10%, transparent)" },
+  // The border between two cells of a table row, and an empty cell as a dotted
+  // box of a cell's width, so that the columns of a row can be counted. The
+  // border is a box with a background colour: the glyph it stands for keeps
+  // its place in the text the view reads, unseen, because a glyph with
+  // subpixel smoothing draws coloured fringes at a pixel ratio of 1.
+  ".tv-cell": {
+    display: "inline-block",
+    width: "1px",
+    height: "1.1em",
+    marginInline: "0.45em",
+    verticalAlign: "-0.2em",
+    backgroundColor: "var(--muted)",
+    color: "transparent",
+    overflow: "hidden",
+  },
+  // A closed empty cell after a border draws its box beside the line, inside the room its margin keeps.
+  ".tv-cell.tv-cell-closed": { position: "relative", overflow: "visible", marginInlineEnd: "calc(0.9em + 1.6em + 2px)" },
+  ".tv-cell-empty": {
+    display: "inline-block",
+    width: "1.6em",
+    height: "1.05em",
+    verticalAlign: "-0.2em",
+    border: "1px dotted var(--muted)",
+    borderRadius: "2px",
+  },
+  ".tv-cell-closed::after": {
+    content: '""',
+    position: "absolute",
+    insetInlineStart: "calc(1px + 0.45em)",
+    insetBlockStart: "0.025em",
+    width: "1.6em",
+    height: "1.05em",
+    border: "1px dotted var(--muted)",
+    borderRadius: "2px",
+  },
   // A proposal of an outside producer, not yet decided (js/proposals.js):
   // violet and dashed with a framed outline, in both views, so it reads as
   // proposed without relying on colour.
@@ -220,31 +266,33 @@ const hangingIndent = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
-// German interface strings for search, folding and diagnostics.
-const germanPhrases = EditorState.phrases.of({
-  Find: "Suchen",
-  Replace: "Ersetzen",
-  next: "weiter",
-  previous: "zurück",
-  all: "alle",
-  "match case": "Groß/klein",
-  "by word": "ganzes Wort",
-  regexp: "regulärer Ausdruck",
-  replace: "ersetzen",
-  "replace all": "alle ersetzen",
-  close: "schließen",
-  "current match": "aktueller Treffer",
-  "on line": "in Zeile",
-  "replaced match on line $": "Treffer in Zeile $ ersetzt",
-  "replaced $ matches": "$ Treffer ersetzt",
-  "Go to line": "Gehe zu Zeile",
-  go: "los",
-  "Folded lines": "Eingeklappte Zeilen",
-  "Unfold line": "Zeile ausklappen",
-  "Fold line": "Zeile einklappen",
-  Diagnostics: "Befunde",
-  "No diagnostics": "Keine Befunde",
-});
+/** The phrases of CodeMirror for search, folding and diagnostics, with the key of the text each takes. */
+const PHRASES = {
+  Find: "codemirror.find",
+  Replace: "codemirror.replace",
+  next: "codemirror.next",
+  previous: "codemirror.previous",
+  all: "codemirror.all",
+  "match case": "codemirror.matchCase",
+  "by word": "codemirror.byWord",
+  regexp: "codemirror.regexp",
+  replace: "codemirror.replaceOne",
+  "replace all": "codemirror.replaceAll",
+  close: "codemirror.close",
+  "current match": "codemirror.currentMatch",
+  "on line": "codemirror.onLine",
+  "replaced match on line $": "codemirror.replacedOnLine",
+  "replaced $ matches": "codemirror.replacedMatches",
+  "Go to line": "codemirror.goToLine",
+  go: "codemirror.go",
+  "Folded lines": "codemirror.foldedLines",
+  "Unfold line": "codemirror.unfoldLine",
+  "Fold line": "codemirror.foldLine",
+  Diagnostics: "codemirror.diagnostics",
+  "No diagnostics": "codemirror.noDiagnostics",
+};
+/** The phrases in the language of the interface. */
+const phrases = () => EditorState.phrases.of(Object.fromEntries(Object.entries(PHRASES).map(([phrase, key]) => [phrase, t(key)])));
 
 /** The user event of edits the application makes, as opposed to typing or editor commands. */
 export const APP_EDIT = "app.edit";
@@ -307,14 +355,100 @@ const invisibleCharacters = highlightSpecialChars({
     span.className = "cm-specialChar";
     span.textContent = placeholder;
     const point = `U+${code.toString(16).toUpperCase().padStart(4, "0")}`;
-    span.title = code === 10 ? `Zeilenende LF innerhalb einer Zeile (${point})` : code === 13 ? `Zeilenende CR innerhalb einer Zeile (${point})` : `Unsichtbares Zeichen ${point}`;
+    span.title = code === 10 ? t("editor.lineEndInLine", { kind: "LF", point }) : code === 13 ? t("editor.lineEndInLine", { kind: "CR", point }) : t("editor.invisible", { point });
     span.setAttribute("aria-label", span.title);
     return span;
   },
 });
 
-/** What the XML view shows besides the text: gutters, the active line and the hanging indent. */
-const xmlChrome = [lineNumbers(), foldGutter(), lintGutter(), highlightActiveLineGutter(), highlightActiveLine(), hangingIndent];
+/** Whether text, not only markup, follows a position on its line. @param {EditorState} state @param {number} pos */
+const textFollows = (state, pos) => /\S/.test(state.sliceDoc(pos, state.doc.lineAt(pos).to).replace(/<[^>]*>/g, ""));
+
+/**
+ * The input handler of the XML package that completes end tags, which the
+ * bundle does not export. It is the one part of the support that is shared by
+ * every call with completion on and is missing without it; the other parts are
+ * made anew on each call. Should a later package change that, the editor does
+ * not start, rather than complete tags in some other way.
+ */
+const packageEndTags = (() => {
+  const on = /** @type {any[]} */ (xml({ autoCloseTags: true }).support);
+  const again = new Set(/** @type {any[]} */ (xml({ autoCloseTags: true }).support));
+  const off = new Set(/** @type {any[]} */ (xml({ autoCloseTags: false }).support));
+  const found = on.filter((part) => again.has(part) && !off.has(part));
+  if (found.length !== 1) throw new Error("The end tag completion of @codemirror/lang-xml was not found.");
+  return found[0];
+})();
+
+const END_TAG = /^<\/[^\s<>/]+>$/;
+
+/**
+ * The end tags the editor completed, as their positions follow the edits;
+ * `slash` marks one completed for a typed "</", whose "</" the person typed.
+ * An end tag the person typed whole is never among them.
+ */
+const completedEndTags = StateField.define({
+  create: () => /** @type {{ from: number, to: number, slash?: boolean }[]} */ ([]),
+  update(tags, tr) {
+    if (!tr.docChanged) return tags;
+    const kept = tags
+      .map((t) => ({ ...t, from: tr.changes.mapPos(t.from, 1), to: tr.changes.mapPos(t.to, -1) }))
+      .filter((t) => END_TAG.test(tr.newDoc.sliceString(t.from, t.to)));
+    if (tr.isUserEvent("input.complete")) {
+      tr.changes.iterChanges((_fromA, _toA, from, to, inserted) => {
+        if (END_TAG.test(inserted.toString())) kept.push({ from, to });
+        else if (END_TAG.test(tr.newDoc.sliceString(from - 2, to))) kept.push({ from: from - 2, to, slash: true });
+      });
+    }
+    return kept;
+  },
+});
+
+// A person who types by hand the end tag the editor completed right after the
+// caret steps over it, as over a closing bracket: the ">" that ends the typed
+// end tag takes the typed characters back and puts the caret behind the
+// completed one, so the text holds it once. A person who goes on typing a name
+// and ">" right behind the end tag completed for a typed "</" typed the end tag
+// key by key: the typed name takes the place of the completed one, so the text
+// holds the end tag as typed. Another end tag is written as typed.
+const stepOverEndTag = EditorView.inputHandler.of((view, from, to, text) => {
+  const { state } = view;
+  if (text !== ">" || from !== to || state.selection.ranges.length > 1) return false;
+  const after = state.field(completedEndTags).find((t) => t.slash && t.to < from && /^[^\s<>/]+$/.test(state.sliceDoc(t.to, from)));
+  if (after) {
+    const name = state.sliceDoc(after.to, from);
+    const start = after.from + 2;
+    view.dispatch({ changes: { from: start, to: from, insert: `${name}>` }, selection: { anchor: start + name.length + 1 }, userEvent: "input.type", scrollIntoView: true });
+    return true;
+  }
+  const tag = state.field(completedEndTags).find((t) => t.from === from);
+  const typed = tag && /<\/([^\s<>/]+)\s*$/.exec(state.sliceDoc(state.doc.lineAt(from).from, from));
+  if (!tag || !typed || state.sliceDoc(tag.from, tag.to) !== `</${typed[1]}>`) return false;
+  view.dispatch({ changes: { from: from - typed[0].length, to: from }, selection: { anchor: tag.to - typed[0].length }, userEvent: "input.type", scrollIntoView: true });
+  return true;
+});
+
+// A typed ">" that ends a start tag, or a typed "</", is completed by the end
+// tag of the element, but only where no text follows on the line: there the
+// person may mean to enclose that text, and an end tag before it would leave
+// it outside. The package adds the end tag as a transaction of its own, which
+// history keeps as an undo step of its own. Paste and text inserted as one
+// block never reach it, since it answers single characters only. It belongs
+// to the XML view alone; the text view has no tags to type.
+const endTags = [
+  completedEndTags,
+  stepOverEndTag,
+  EditorView.inputHandler.of((view, _from, _to, text, insert) => {
+    if (text !== ">" && text !== "/") return false;
+    if (!view.state.selection.ranges.some((r) => textFollows(view.state, r.to))) return false;
+    view.dispatch(insert());
+    return true;
+  }),
+  packageEndTags,
+];
+
+/** What the XML view shows and does besides the text: end tags, gutters, the active line and the hanging indent. */
+const xmlChrome = [endTags, lineNumbers(), foldGutter(), lintGutter(), highlightActiveLineGutter(), highlightActiveLine(), hangingIndent];
 
 /**
  * @typedef {{ message: string, line: number, column: number, severity?: "error" | "warning" }} Problem
@@ -347,14 +481,15 @@ export function createEditor(parent, { elements, keys, onChange, onCaret, onZoom
         history(),
         drawSelection(),
         bracketMatching(),
-        // Typing writes the typed characters and nothing else: no extension closes a
-        // bracket or a tag or reindents a line. The list of suggestions opens with no
-        // entry chosen, so Enter stays a line break until the person picks one.
+        // Typing writes the typed characters, and in the XML view the end tag of a
+        // new element where no text follows (endTags); no extension closes a bracket
+        // or reindents a line. The list of suggestions opens with no entry chosen,
+        // so Enter stays a line break until the person picks one.
         autocompletion({ selectOnOpen: false }),
         highlightSelectionMatches(),
         syntaxHighlighting(highlight),
         chrome,
-        germanPhrases,
+        phrases(),
         xml({ elements, autoCloseTags: false }),
         EditorState.tabSize.of(2),
         // The document keeps the line endings of the opened file, so saving changes
@@ -372,11 +507,12 @@ export function createEditor(parent, { elements, keys, onChange, onCaret, onZoom
           ...defaultKeymap,
           ...searchKeymap,
           ...historyKeymap,
+          redoAgain,
           ...foldKeymap,
           ...completionKeymap,
           indentWithTab,
         ]),
-        EditorView.contentAttributes.of({ "aria-label": "TEI-Quelltext", spellcheck: "false" }),
+        EditorView.contentAttributes.of({ "aria-label": t("view.source"), spellcheck: "false" }),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) onChange(u.state.sliceDoc());
           if (u.selectionSet || u.docChanged) onCaret(u.state.selection.main.head);
@@ -452,14 +588,22 @@ export function createEditor(parent, { elements, keys, onChange, onCaret, onZoom
       view.dispatch({ selection: { anchor: to, head: from }, effects: EditorView.scrollIntoView(from, { y: "center", x: "nearest", xMargin: 48 }) });
       view.focus();
     },
-    /** Screen rectangle of the selection start, or null when it is scrolled out. */
+    /** Screen rectangle of the selection start, or null when it is scrolled out of the editor or the window. */
     selectionCoords() {
       const { from, to } = view.state.selection.main;
       const start = view.coordsAtPos(from);
       const end = view.coordsAtPos(to) ?? start;
       const box = view.scrollDOM.getBoundingClientRect();
-      if (!start || start.bottom < box.top || start.top > box.bottom) return null;
+      if (!start || start.bottom < Math.max(box.top, 0) || start.top > Math.min(box.bottom, window.innerHeight)) return null;
       return { left: start.left, top: start.top, bottom: end.bottom };
+    },
+    /** Scrolls the start of the selection into view, the editor and the page around it, without moving the selection. */
+    revealSelection() {
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.from, { y: "center" }) });
+    },
+    /** Puts the caret at a position and scrolls it to the top, without taking the focus. @param {number} pos */
+    showPage(pos) {
+      view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "start", yMargin: 0 }) });
     },
     /**
      * Shows another document in a fresh state: undo cannot bring back the
@@ -538,7 +682,7 @@ export function createEditor(parent, { elements, keys, onChange, onCaret, onZoom
         apply() {
           if (view.state === start) view.dispatch(tr);
           else if (view.state.doc.eq(start.doc)) view.dispatch({ changes: tr.changes, effects, userEvent: APP_EDIT });
-          else throw new Error("Das Dokument hat sich geändert, bevor die geprüfte Änderung eingetragen wurde");
+          else throw new Error(t("editor.changedBefore"));
         },
       };
     },
