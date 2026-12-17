@@ -6,7 +6,7 @@ project:
 status: draft
 language: en
 created: 2026-10-30
-updated: 2026-12-16
+updated: 2026-12-17
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -43,8 +43,8 @@ npm run check      # all three in this order
 `test/unit/edition.test.mjs` runs in Node.
 
 - Core. `docs/core/` passes its hash list (`tools/core-manifest.mjs`), its version and commit equal `tools/core-source.json`, and `docs/index.html` is the start page of the core.
-- Slots. `checkEdition` of the core finds no fault in `docs/edition/edition.js`, and every file a slot names exists.
-- Action registry. The core loads `docs/edition/actions.json` with the seven actions of the edition, each with its element, letter key and marker as [annotation](annotation.md) states them, and refuses none.
+- Slots. `checkEdition` of the core finds no fault in `docs/edition/edition.js`, the interface language is German, and every file a slot names exists, the template of new documents included.
+- Action registry. The core loads `docs/edition/actions.json` with the seven actions and the four letter parts of the edition, each with its element, parent, letter key and marker as [annotation](annotation.md) states them, and refuses none.
 - Registers. Both registers in `docs/edition/register/` load, their identifiers are unique and of the form of the holdings, every GND number has the form of a GND identifier, and every `#SZDPER` reference in the documents resolves to an entry.
 - Documents. Every document under `docs/data/` is well-formed, carries an object id, is listed in `tools/working-set.json` and has a row in `docs/data/IMPORT.md`.
 - Document index. `docs/data/index.json` equals what the core's `buildIndex` produces from the current files and the working set, so a stale index fails.
@@ -52,13 +52,14 @@ npm run check      # all three in this order
 
 `test/browser/edition.test.mjs` drives Chromium at 1280 by 800 pixels with real keys.
 
-- Old address and facsimile. `?doc=data/o_szd.1222.tei.xml` opens the example letter, and its GAMS manifest and first image are requested from the stand-in.
+- Old address, language and facsimile. `?doc=data/o_szd.1222.tei.xml` opens the example letter in the German interface, and its GAMS manifest and first image are requested from the stand-in.
+- Unedited save. Saving the example letter without an edit hands over a download with the bytes of the file.
 - Annotation of the example letter. A person is marked from the person index, a place through the GND search with its GeoNames link, and a date from „den 4.Januar 1935.“, and the download equals the original plus exactly these three elements.
 - Document list. The list shows every document of the index under the four collections, search finds an object id, and the chosen document opens with the facsimile from its own manifest.
 
 `test/test_return_candidate.py` tests the [offline TEI return](#offline-tei-return).
 
-Each check was shown to fail once on a planted fault in a scratch copy, a broken manifest rule, a broken person reference and a changed document index.
+Each check was shown to fail once on a planted fault in a scratch copy, a broken manifest rule, a broken person reference and a changed document index, and the checks added on 2026-12-17 on the edition set to English and on a download compared with one changed byte.
 
 ## Checks the core took over
 

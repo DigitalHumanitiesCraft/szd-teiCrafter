@@ -19,9 +19,13 @@ that no edition team has used yet.
   essay files) in a searchable list with title, object id, shelf mark, pages, open work and
   working state. `?doc=data/o_szd.1222.tei.xml` opens the example letter directly, as it has
   since the start.
-- Edits TEI in a code editor or in a text view of the same document that hides the markup.
+- Edits TEI in a code editor or in a text view of the same document that hides the markup, in a
+  German interface. A new document starts from the template of the edition, empty or from a
+  plain text file.
 - Annotates at the selection by the rules in `knowledge/annotation.md`. A menu offers person,
-  place, organisation, date, deletion, uncertain reading and addition. Persons and organisations
+  place, organisation, date, deletion, uncertain reading and addition, the parts of a letter
+  (place and date, salutation, closing formula, signature) and any other element of the TEI
+  where the schema allows it at that place. Persons and organisations
   are found in the Stefan Zweig Digital indexes or in the GND through lobid-gnd, places in the GND
   with their GeoNames link, and dates are proposed as ISO values. The HTR markers `~~…~~`, `[?]`
   and `{…}` and the other open work of the machine transcription are counted, and F8 walks

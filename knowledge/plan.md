@@ -6,7 +6,7 @@ project:
 status: active
 language: en
 created: 2026-10-30
-updated: 2026-12-16
+updated: 2026-12-17
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -46,12 +46,12 @@ Done on 2026-12-16. The knowledge base separates what is general to the editor f
 
 ### Taking over the core
 
-Done on 2026-12-16 on the branch `core-takeover`, with version 0.2.0 of the core from commit `99d21e0` ([journal](journal.md#2026-12-16-takeover-of-the-teicrafter-core)). `docs/core/` is the copy of the core with its version file and hash list, `docs/index.html` its start page, `docs/edition/` the edition with its action registry and registers, and the files under `docs/data/` are byte-identical to their state before the takeover. The general requirements point to the core through the [table of the takeover](specification.md#takeover-of-the-general-requirements), design and testing keep only the sections of the edition, and the tests of the editor left this repository with its generic code ([testing](testing.md#checks-the-core-took-over)).
+Done on 2026-12-16 on the branch `core-takeover`, with version 0.2.0 of the core from commit `99d21e0` ([journal](journal.md#2026-12-16-takeover-of-the-teicrafter-core)). `docs/core/` is the copy of the core with its version file and hash list, `docs/index.html` its start page, `docs/edition/` the edition with its action registry and registers, and the files under `docs/data/` are byte-identical to their state before the takeover. On 2026-12-17 the copy was renewed with the core at commit `a15088f`, still version 0.2.0 before its release, and the edition was brought in line with what that core expects ([journal](journal.md#2026-12-17-renewal-of-the-core-copy-at-a15088f)). The general requirements point to the core through the [table of the takeover](specification.md#takeover-of-the-general-requirements), design and testing keep only the sections of the edition, and the tests of the editor left this repository with its generic code ([testing](testing.md#checks-the-core-took-over)).
 
 Still open before the branch goes into `main` and the public site changes:
 
 - The operator decides on merging `core-takeover` into `main`, which changes https://dhcraft.org/szd-teiCrafter/.
-- The core is still being extended towards its final 0.2.0 state. The final core replaces the present copy by the step below, followed by the checks of this repository.
+- Version 0.2.0 of the core is not yet released. Should the release change the core after `a15088f`, the released core replaces the present copy by the step below, followed by the checks of this repository.
 - The check `predecessor` of the core, named as the entry condition of the takeover, was not run in this repository and is to be confirmed from the core's own record.
 
 ### Taking over a newer core
@@ -60,10 +60,11 @@ A newer core replaces the copy in one step from a clone of teiCrafter at the wan
 
 ```
 node tools/take-over-core.mjs PATH/TO/teiCrafter
+node tools/build-document-index.mjs docs --list tools/working-set.json
 cd test && npm run check
 ```
 
-The script stops before copying anything when the clone's core fails its own hash list or when `docs/core/` here differs from its hash list, so a local change to the core is never overwritten unnoticed. It replaces `docs/core/` file by file, copies the start page to `docs/index.html` and the core tools `core-manifest.mjs` and `build-document-index.mjs` into `tools/`, checks the copy against its hash list and records version, commit and file count in `tools/core-source.json`. Then the checks of this repository run, and a document index the new tool writes differently is rebuilt with `node tools/build-document-index.mjs docs --list tools/working-set.json`.
+The script stops before copying anything when the clone's core fails its own hash list or when `docs/core/` here differs from its hash list, so a local change to the core is never overwritten unnoticed. It replaces `docs/core/` file by file, copies the start page to `docs/index.html` and the core tools `core-manifest.mjs` and `build-document-index.mjs` into `tools/`, checks the copy against its hash list and records version, commit and file count in `tools/core-source.json`. Then the document index is rebuilt, because a newer tool or a changed action registry may count open work differently, and the checks of this repository run. Slots and registry of the edition follow what the newer core expects, which its changelog names under the edition contract and its own copy of this edition under `test/editions/szd/edition/` shows in tested form.
 
 ### Acceptance by the operator
 
@@ -117,7 +118,7 @@ Needs that came from work on this editor concern generic code, so they are raise
 
 - The operator is asked what "accepted" means for a letter, that is who may accept and how the acceptance names that person, and whether the check against TEI All is enough until a project schema exists (ADR-006, ADR-014, ADR-018). The answer does not hold up the acceptance of the editor.
 - The import scope and the authoritative place (ADR-010) and the place of the working state with the withdrawal of a stale acceptance (ADR-011) are built as reversible defaults, taken by the session on 2026-10-30 and 2026-10-31, and have not been confirmed by the operator.
-- The merge of the takeover into `main` and the replacement of the present core copy by the final core of version 0.2.0 depend on the operator and on the core.
+- The merge of the takeover into `main` depends on the operator, and a replacement of the present core copy by the released version 0.2.0 depends on the core.
 - The editorial work depends on SZD-split for the project ODD and for the correction of the register errors.
 
 ## How work is verified and accepted

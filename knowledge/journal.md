@@ -9,7 +9,7 @@ method:
 status: active
 language: en
 created: 2026-10-30
-updated: 2026-12-16
+updated: 2026-12-17
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 template:
@@ -24,7 +24,9 @@ related: [project, specification, plan]
 ## Open
 
 - The takeover stands on the branch `core-takeover` and is not in `main`. Merging it changes https://dhcraft.org/szd-teiCrafter/ and waits for the operator.
-- The copy in `docs/core/` is the core at `99d21e0`, which is still being extended. The final core of version 0.2.0 replaces it with `node tools/take-over-core.mjs PATH/TO/teiCrafter`, followed by `npm run check` in `test/` ([plan](plan.md#taking-over-a-newer-core)).
+- The copy in `docs/core/` is the core at `a15088f`, version 0.2.0 before its release. Should the release change the core, the released core replaces it by the step in the [plan](plan.md#taking-over-a-newer-core).
+- `knowledge/annotation.md` is not in the entry form that the core's `tools/check-edition.mjs` reads (a section `## Entries` with one `### \`element\`` entry per kind of mark and the fields Guidelines, Meaning here, Applies to and Example), so the check reports the document and each of the eleven actions as a problem. Recommended: rewrite the rules into that form without changing their content, which also lets the check compare the values of `@cert` and the registers.
+- Findings for the core from the visual review of 2026-12-17, with reproductions in the journal entry of that day: the key letter in the tooltip of a menu action is invisible, the action menu can cover the selected word it acts on, and `check-edition` keys a kind of mark by element and fixed values only, so the salutation and the closing formula, both `salute`, share one key.
 - The check `predecessor` of the core, the entry condition of the takeover, was not run here. Its result is to be read from the core's own record.
 - szd-htr reads files of this repository by their old paths, `pipeline/check_review_editor.mjs` the modules under `docs/js/` and `docs/data/actions.json`, `pipeline/freeze_tei_inputs.py` the TEI schema under `docs/schemas/`. Both are to be changed in szd-htr before the merge reaches its clone.
 - Findings for the core, seen in the visual review of 2026-12-16 at 360 px. When the start of a selection lies above the visible part of the editor, Ctrl+. opens no menu and gives no message, and the next letter typed replaces the selection. At `H~~amb~~[?]` F8 first suggests Unsicher, which wraps the deletion marker inside `unclear` and leaves it unresolved there.
@@ -33,6 +35,15 @@ related: [project, specification, plan]
 - Editorial decisions remain in the [plan](plan.md#open-decisions-and-dependencies).
 
 ## Entries
+
+### 2026-12-17 Renewal of the core copy at a15088f
+
+- Trigger: operator commission to take over the core of teiCrafter 0.2.0 at its latest state, carried out by an LLM agent on the branch `core-takeover`.
+- Changed: `node tools/take-over-core.mjs` replaced `docs/core/` with the core at `a15088f` (still version 0.2.0, before its release), with `docs/index.html` and the two core tools, and the document index was rebuilt, because the new core counts open work differently. The new core no longer looks for open work in `standOff`, whose lists of persons and places are register entries and no marks (`quietRanges` in `docs/core/js/state.js`), so the count fell by one or a few in documents of all four collections, in `o_szd.153` from one to none. The edition follows the core's tested copy of it under `test/editions/szd/edition/`: the slot `language` sets the German interface, which the core no longer speaks without it, the registers and the GND and GeoNames lookups carry the German explanations shown behind the (i), `otherElements` offers any other element of the schema, `newDocument` creates documents from `docs/edition/template.tei.xml`, `@cert` lists its four values with German labels, the pseudonymous editor is declared in German, and the GND hits separate their facts with commas. This repository keeps its own provenance comments, its NOTICE files and the person identifiers with a letter suffix.
+- Decided: the four letter parts Ort und Datum, Anrede, Gruß and Unterschrift entered the registry and [annotation](annotation.md#letter-parts), because the core's `knowledge/design.md` records that the operator agreed to them as part of the set of this edition (operator feedback of 2026-12-16, a paraphrase). The examples are passages of `o_szd.1222` and `o_szd.1079`, and the elements were read in the TEI Guidelines.
+- Found: `node tools/check-edition.mjs` of the core reports the core copy, the 22 slots, the eleven actions against TEI All and the document index as in order, and eleven problems for the annotation document, which is not in its entry form (open point above).
+- Found, for the core: the tooltip of a menu action shows its key letter in the colour of its background, since the general rule for `kbd` in `docs/core/css/app.css` sets `background: var(--bg)` and the tooltip sets its text to `var(--bg)`. Reproduction: open `?doc=data/o_szd.1222.tei.xml` at 1280 by 800, select `Reichner`, press Ctrl+., and `#tooltip kbd` holds `p` with colour and background both `oklch(0.98 0 0)`. In the same state the menu spans 634 to 764 pixels from the top and the selection 736 to 752, so the menu covers the word it acts on, at 360 by 740 as well. `check-edition` derives the key of a kind of mark from element and fixed values, so the two `salute` entries, distinguished only by `within`, appear as one key.
+- Evidence: the unit checks pass (seven), the browser checks pass (four, two of them extended to the German interface and the unedited save), and the thirteen return tests were skipped because no SZD-split checkout was at hand. The new assertions failed on the edition set to English and on a download compared with one changed byte. Screenshots of the document list, the letter, the action menu, the text view and the dialog before the first save, at 1280 by 800 and 360 by 740 in both schemes, show the German interface without console errors or requests outside the server and GAMS. They lie outside the repository, as facsimile images may not be committed.
 
 ### 2026-12-16 Takeover of the teiCrafter core
 
