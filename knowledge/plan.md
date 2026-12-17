@@ -48,10 +48,9 @@ Done on 2026-12-16. The knowledge base separates what is general to the editor f
 
 Done on 2026-12-16 on the branch `core-takeover`, with version 0.2.0 of the core from commit `99d21e0` ([journal](journal.md#2026-12-16-takeover-of-the-teicrafter-core)). `docs/core/` is the copy of the core with its version file and hash list, `docs/index.html` its start page, `docs/edition/` the edition with its action registry and registers, and the files under `docs/data/` are byte-identical to their state before the takeover. On 2026-12-17 the copy was renewed with the core at commit `a15088f`, still version 0.2.0 before its release, and the edition was brought in line with what that core expects ([journal](journal.md#2026-12-17-renewal-of-the-core-copy-at-a15088f)). The general requirements point to the core through the [table of the takeover](specification.md#takeover-of-the-general-requirements), design and testing keep only the sections of the edition, and the tests of the editor left this repository with its generic code ([testing](testing.md#checks-the-core-took-over)).
 
-Still open before the branch goes into `main` and the public site changes:
+The operator decided on 2026-12-17 that the result goes online together with teiCrafter, on the core at `827b83d` ([journal](journal.md#2026-12-17-publication-on-the-core-at-827b83d)). Still open:
 
-- The operator decides on merging `core-takeover` into `main`, which changes https://dhcraft.org/szd-teiCrafter/.
-- Version 0.2.0 of the core is not yet released. Should the release change the core after `a15088f`, the released core replaces the present copy by the step below, followed by the checks of this repository.
+- The operator accepts the edition on the new state.
 - The check `predecessor` of the core, named as the entry condition of the takeover, was not run in this repository and is to be confirmed from the core's own record.
 
 ### Taking over a newer core
