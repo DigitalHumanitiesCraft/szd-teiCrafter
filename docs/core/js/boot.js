@@ -6,7 +6,7 @@
 // else in English, and the editor does not start. This is the only module
 // that imports the edition.
 
-import { checkEdition, withDefaults } from "./edition-check.js";
+import { checkEdition, rulesProblems, withDefaults } from "./edition-check.js";
 import { LANGUAGES, labelsData, language, setLabels, t } from "./labels.js";
 import { escapeAttribute } from "./lib/escape.js";
 import { setEdition } from "./slots.js";
@@ -33,6 +33,21 @@ const script = (url) =>
     s.addEventListener("error", () => reject(new Error(t("boot.scriptNotLoaded", { path: url.pathname }))), { once: true });
     document.head.append(s);
   });
+
+/**
+ * The phases of the project rules of the edition, or why they cannot be read.
+ * libxml2 is loaded on the page only for an edition that names rules.
+ * @param {string} url relative to the page
+ * @returns {Promise<{ phases: string[] } | { error: string }>}
+ */
+async function readRules(url) {
+  try {
+    const [lib, { inspectRules }, rules] = await Promise.all([import("../vendor/libxml2-wasm/lib/index.mjs"), import("./schematron.js"), text(new URL(url, document.baseURI))]);
+    return inspectRules(lib, rules);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+}
 
 /** Shows why the editor does not start. @param {import("./edition-check.js").Problem[]} problems */
 function showProblems(problems) {
@@ -63,6 +78,17 @@ function showProblems(problems) {
  */
 const translated = (markup) => markup.replace(/\{\{([\w.]+)\}\}/g, (_, key) => escapeAttribute(t(key)));
 
+/** Ensures an initial loading indicator is visible even when an edition page starts with an empty body. */
+function showLoading() {
+  if (document.getElementById("boot-loading")) return;
+  const note = Object.assign(document.createElement("p"), { id: "boot-loading", className: "boot-loading", textContent: t("boot.loading") });
+  note.setAttribute("role", "status");
+  note.setAttribute("aria-live", "polite");
+  document.body.append(note);
+}
+
+showLoading();
+
 /** @type {import("./edition-check.js").Problem[]} */
 let problems = [];
 /** @type {any} */
@@ -73,20 +99,28 @@ try {
   const chosen = LANGUAGES.includes(edition?.language) ? edition.language : "en";
   if (chosen !== "en") setLabels(chosen, JSON.parse(await text(new URL(`labels/${chosen}.json`, core))));
   problems = checkEdition(edition, JSON.parse(await text(new URL("edition.schema.json", core))));
+  // The project rules are read as the worker will evaluate them, so a file or a phase the slot names wrongly stops the start instead of every acceptance.
+  if (!problems.length && edition.projectRules) problems = rulesProblems(edition.projectRules, await readRules(edition.projectRules.url));
 } catch (err) {
   problems = [{ slot: "edition.js", reason: t("boot.notLoaded", { error: err instanceof Error ? err.message : String(err) }), hint: t("boot.notLoadedHint") }];
 }
 
 if (problems.length) showProblems(problems);
 else {
-  if (edition.labels) setLabels(language(), labelsData().labels, edition.labels);
-  const values = withDefaults(edition);
-  setEdition(values);
-  document.documentElement.lang = language();
-  document.title = values.product;
-  // No document is open yet, so nothing that acts on one is shown, also before the start page appears.
-  document.body.dataset.empty = "";
-  document.body.insertAdjacentHTML("afterbegin", translated(await text(new URL("shell.html", core))));
-  await script(new URL("vendor/openseadragon/openseadragon.min.js", core));
-  await import("./app.js");
+  try {
+    if (edition.labels) setLabels(language(), labelsData().labels, edition.labels);
+    const values = withDefaults(edition);
+    setEdition(values);
+    document.documentElement.lang = language();
+    document.title = values.product;
+    // No document is open yet, so nothing that acts on one is shown, also before the start page appears.
+    document.body.dataset.empty = "";
+    const shell = translated(await text(new URL("shell.html", core)));
+    document.getElementById("boot-loading")?.remove();
+    document.body.insertAdjacentHTML("afterbegin", shell);
+    await script(new URL("vendor/openseadragon/openseadragon.min.js", core));
+    await import("./app.js");
+  } catch (err) {
+    showProblems([{ slot: "core", reason: err instanceof Error ? err.message : String(err), hint: t("boot.notLoadedHint") }]);
+  }
 }

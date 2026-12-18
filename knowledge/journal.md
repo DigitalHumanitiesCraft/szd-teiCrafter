@@ -9,7 +9,7 @@ method:
 status: active
 language: en
 created: 2026-10-30
-updated: 2026-12-17
+updated: 2026-12-18
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 template:
@@ -30,6 +30,12 @@ related: [project, specification, plan]
 - Editorial decisions remain in the [plan](plan.md#open-decisions-and-dependencies).
 
 ## Entries
+
+### 2026-12-18 Core version 0.5.0-dev
+
+- Trigger: operator commission of 2026-12-18 to update this editor from core 0.3.0 to the current `0.5.0-dev` core at `a04ae64`.
+- Changed: `node tools/take-over-core.mjs` renewed `docs/core/`, `docs/index.html` and `tools/build-document-index.mjs` from `teiCrafter` at `a04ae64` (`0.5.0-dev`) and updated `tools/core-source.json`. This brings the core additions of `0.4.0` and `0.5.0-dev`, including the loading indicator in `docs/index.html`, aligned German labels, tooltip placement below the header, clearing stale `?doc=` parameters on opening local files or creating new documents, and schema-checked wrapping of complete inline passages. Optional slots added for other editions (such as `passages`, `projectRules`, `companions`, `words`, `apparatus`, `goTo`, `folder` and `facsimileZones`) stay unset here; registry, slots, documents and `docs/data/index.json` are unchanged.
+- Evidence: `node ../teiCrafter/tools/check-edition.mjs . --annotation knowledge/annotation.md --require-annotation`, `npm run unit` and `npm run browser` in `test/` pass.
 
 ### 2026-12-17 Core version 0.3.0
 
