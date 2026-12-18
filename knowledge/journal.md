@@ -31,6 +31,12 @@ related: [project, specification, plan]
 
 ## Entries
 
+### 2026-12-18 Core refresh to ddd11b9 (0.5.0-dev)
+
+- Trigger: operator commission of 2026-12-18 to keep this edition in step with the verified `teiCrafter` core at `ddd11b9`.
+- Changed: `node tools/take-over-core.mjs` updated `docs/core/` and `tools/core-source.json` to `teiCrafter` `ddd11b9` (`0.5.0-dev`), bringing the large-document scaling improvements (delta-synced worker checks, incremental text-view checkpoints, single-pass reference pointer scans, local fold and word-scan windows) and parser flag alignment. Edition slots, registry, registers, documents and `docs/data/index.json` are unchanged.
+- Evidence: `node ../teiCrafter/tools/check-edition.mjs . --annotation knowledge/annotation.md --require-annotation`, `npm run unit` and `npm run browser` in `test/` pass.
+
 ### 2026-12-18 Core version 0.5.0-dev
 
 - Trigger: operator commission of 2026-12-18 to update this editor from core 0.3.0 to the current `0.5.0-dev` core at `a04ae64`.
