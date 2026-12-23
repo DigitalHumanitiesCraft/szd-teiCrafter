@@ -48,7 +48,7 @@ Read `knowledge/INDEX.md` at every session start, then `## Open` at the top of `
 
 ### Commands
 
-- Serve: `python -m http.server 8000 --bind 127.0.0.1 --directory docs` in the repository root. Nothing outside `docs/` is served.
+- Serve: `python -c "from functools import partial; from http.server import *; ThreadingHTTPServer.request_queue_size = 128; ThreadingHTTPServer(('127.0.0.1', 8000), partial(SimpleHTTPRequestHandler, directory='docs')).serve_forever()"` in the repository root. Nothing outside `docs/` is served. Plain `python -m http.server` keeps only five waiting connections and refuses some of the many files the editor loads at once, so the editor often does not start.
 - Checks: `cd test && npm run check`, without network or server. `npm run unit` and `npm run browser` alone are faster. `npm run return` needs `lxml` and SZD-split at `../SZD-split` or `SZD_SPLIT_ROOT`.
 - Newer core: `node tools/take-over-core.mjs PATH/TO/teiCrafter`, then the checks ([plan](knowledge/plan.md#taking-over-a-newer-core)).
 - Document index: `node tools/build-document-index.mjs docs --list tools/working-set.json` after an import and after every change of a document, because the list holds title, open work and state.

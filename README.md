@@ -51,8 +51,13 @@ document list, and write access to the repository.
 
 1. Clone the repository with
    `git clone https://github.com/DigitalHumanitiesCraft/szd-teiCrafter.git` and serve its `docs/`
-   folder, for instance with `python -m http.server 8000 --bind 127.0.0.1 --directory docs` in the repository root, then
-   open http://127.0.0.1:8000/ in Chrome or Edge.
+   folder with this command in the repository root, then open http://127.0.0.1:8000/ in Chrome or Edge.
+
+   ```
+   python -c "from functools import partial; from http.server import *; ThreadingHTTPServer.request_queue_size = 128; ThreadingHTTPServer(('127.0.0.1', 8000), partial(SimpleHTTPRequestHandler, directory='docs')).serve_forever()"
+   ```
+
+   Plain `python -m http.server` keeps only five waiting connections and refuses some of the many files the editor loads at once, so the editor often does not start.
 2. To save into your clone, open the file itself with „TEI-Datei öffnen“ from
    `docs/data/<collection>/` of your clone (the example letter lies in `docs/data/` itself). A document chosen from the collections is saved as a
    download.
