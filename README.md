@@ -59,8 +59,8 @@ document list, and write access to the repository.
 
    Plain `python -m http.server` keeps only five waiting connections and refuses some of the many files the editor loads at once, so the editor often does not start.
 2. To save into your clone, open the file itself with „TEI-Datei öffnen“ from
-   `docs/data/<collection>/` of your clone (the example letter lies in `docs/data/` itself). A document chosen from the collections is saved as a
-   download.
+   `docs/data/<collection>/` of your clone (the example letter lies in `docs/data/` itself). For a document chosen from the collections,
+   Chrome and Edge ask where to save it. Other browsers save it as a download.
 3. On the first save the editor asks for your code, a short pseudonym such as `E01` that the
    project team maps to you, never your real name. Each save then records it with the date in the
    file (ADR-018 in `knowledge/specification.md`).
