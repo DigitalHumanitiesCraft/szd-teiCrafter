@@ -27,6 +27,8 @@ related: [project, specification, plan]
 - Findings for the core, seen in the visual review of 2026-12-16 at 360 px. When the start of a selection lies above the visible part of the editor, Ctrl+. opens no menu and gives no message, and the next letter typed replaces the selection. At `H~~amb~~[?]` F8 first suggests Unsicher, which wraps the deletion marker inside `unclear` and leaves it unresolved there.
 - The person index holds `SZDPER.2080a`, which the editor accepts ([data](data.md#limits)). Whether the suffix is intended is to be clarified with SZD-split.
 - `tools/trial-run/setup.ps1` clones `main`, so the trial run shows the new layout only after the merge, and it was not run on the new layout.
+- `o_szd.141`: locate where text and image start and stop to differ, and move the text to its image ([data](data.md#limits)).
+- Pages inside a document that were photographed twice carry their text twice ([data](data.md#limits)). The readings differ in places, so the edition team decides which one stays.
 - Editorial decisions remain in the [plan](plan.md#open-decisions-and-dependencies).
 
 ## Entries
@@ -34,9 +36,10 @@ related: [project, specification, plan]
 ### 2026-12-23 Repeated text of the colour chart images removed
 
 - Trigger: an evaluation of the editors found the text of a page twice in several documents. The operator commissioned the removal on the same day.
-- Found: the last image of `o_szd.152`, `229`, `1079`, `1267`, `1437`, `1890`, `2215`, `2290`, `2296`, `2375`, `2412` and `2934` shows an earlier page again with a colour chart, and its text had been transcribed a second time. In nine of them both texts were identical. In `o_szd.2215`, `2290` and `2296` the second one had gaps or misreadings where the chart covers the page, and no reading of its own.
+- Found: the last image of `o_szd.152`, `229`, `1079`, `1267`, `1437`, `1890`, `2215`, `2290`, `2296`, `2375`, `2412` and `2934` shows an earlier page again with a colour chart, and its text stood there a second time. In nine of them both texts were identical. In `o_szd.2215` and `2290` the second one had gaps and a misreading where the charts cover the page, in `o_szd.2296` one misreading, and none had text of its own. In `o_szd.1079` and `2375` the second text held lines that the chart hides, so it was probably carried over from the earlier page and not read from the image.
 - Changed: the text after the last `pb` of these documents is removed, `pb` and `surface` stay, and `docs/data/index.json` is rebuilt. The original bytes remain identified in `docs/data/IMPORT.md` and in the Git history. The copies under `evidence/` are records of earlier runs and stay as they are.
 - Changed afterwards: `o_szd.141`, `184` and `406` showed the same repetition, found by comparing the last page of every document with its other pages. Their second text was identical and is removed in the same way.
+- Reviewed: an agent with a fresh context confirmed all fifteen removals against the texts and images, corrected two statements of this entry and found the points on `o_szd.141` and on pages photographed twice under Open.
 - Evidence: a line comparison of each pair of pages, a look at all fifteen image pairs, the edition check of the core and `npm run check` in `test/`.
 
 ### 2026-12-18 Core refresh to c41ac6e (0.5.0-dev)
