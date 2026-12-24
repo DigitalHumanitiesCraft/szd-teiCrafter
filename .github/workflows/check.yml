@@ -1,0 +1,26 @@
+name: check
+
+# The checks that need no browser and no outside service: the unit tests and
+# whether the document index is in step with the files. The browser check
+# runs locally before a commit that changes behaviour (knowledge/testing.md).
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests
+        run: node --test "unit/*.test.mjs"
+        working-directory: test
+      - name: Document index
+        run: node tools/build-document-index.mjs --check

@@ -39,10 +39,23 @@ export function createDocumentList({ index, collections: configured, current, ch
   let collections = [];
   let collectionFilter = "";
 
-  /** Keeps the list entry of the open document in step with the editor. */
+  /**
+   * What is known to be stored per document: the index as delivered, replaced
+   * by the state of each save of this session. The index file itself is only
+   * rebuilt in the repository, so without this an accepted and saved document
+   * would keep its old state in the list, and an unsaved edit of a document
+   * left behind would stay in it.
+   * @type {Map<string, { open: number, status: string }>}
+   */
+  const stored = new Map();
+
+  /** Shows every entry in its stored state and the open document as the editor has it. */
   function syncCurrentEntry() {
     const now = current();
-    for (const d of collections.flatMap((c) => c.documents)) d.ready = false;
+    for (const d of collections.flatMap((c) => c.documents)) {
+      Object.assign(d, stored.get(d.path));
+      d.ready = false;
+    }
     const entry = collections.flatMap((c) => c.documents).find((d) => d.path === now.path);
     if (!entry) return;
     entry.open = now.open;
@@ -179,7 +192,15 @@ export function createDocumentList({ index, collections: configured, current, ch
         const known = configured.find((k) => k.key === c.key);
         return { key: c.key, label: known?.label ?? c.label, description: known?.description ?? "", documents: c.documents ?? [] };
       });
+      for (const d of collections.flatMap((c) => c.documents)) if (!stored.has(d.path)) stored.set(d.path, { open: d.open, status: d.status });
       $("docs-button").hidden = !collections.length;
     })
     .catch(() => ($("docs-button").hidden = true));
+
+  return {
+    /** Records the state a document was saved in. @param {string} path @param {{ open: number, status: string }} facts */
+    saved(path, facts) {
+      if (path) stored.set(path, { open: facts.open, status: facts.status || "draft" });
+    },
+  };
 }

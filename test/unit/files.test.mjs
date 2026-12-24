@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeXml, encodeXml, guardedWrite } from "../../docs/js/files.js";
+import { contentStamp, decodeXml, encodeXml, guardedWrite } from "../../docs/js/files.js";
 
 const utf8 = (/** @type {string} */ s) => new TextEncoder().encode(s);
 const XML = '<?xml version="1.0" encoding="UTF-8"?>\r\n<TEI>Grüße, Zweig</TEI>\n';
@@ -106,4 +106,47 @@ test("a newly chosen file is written without comparison", async () => {
   assert.equal(written, other.handle);
   assert.equal(other.handle.content, "neu");
   assert.equal(handle.content, "alt");
+});
+
+/** A file handle holding bytes, as the save dialog returns it for a document from the list. */
+function fileOnDisk(/** @type {Uint8Array} */ bytes) {
+  const log = [];
+  const handle = {
+    name: "a.xml",
+    bytes,
+    getFile: async () => ({ name: "a.xml", size: handle.bytes.length, arrayBuffer: async () => handle.bytes.buffer.slice(handle.bytes.byteOffset, handle.bytes.byteOffset + handle.bytes.length) }),
+    createWritable: async () => ({
+      write: async (/** @type {string} */ t) => (log.push("write"), (handle.bytes = utf8(t))),
+      close: async () => log.push("close"),
+      abort: async () => log.push("abort"),
+    }),
+  };
+  return { handle, log };
+}
+
+test("a document from the list is written without asking when the chosen file holds the loaded text", async () => {
+  const { handle, log } = fileOnDisk(utf8(XML));
+  let asked = 0;
+  const written = await guardedWrite(handle, `${XML}<!-- neu -->`, { expected: XML, stamp: contentStamp(XML), confirm: async (h) => (asked++, h) });
+  assert.equal(written, handle);
+  assert.equal(asked, 0);
+  assert.deepEqual(log, ["write", "close"]);
+});
+
+test("a chosen file that is ahead of the loaded text, as after a pull, asks and stays as it was on refusal", async () => {
+  const ahead = utf8(XML.replace("Zweig", "Zweig, korrigiert"));
+  const { handle, log } = fileOnDisk(ahead);
+  let asked = 0;
+  const written = await guardedWrite(handle, "neu", { expected: XML, stamp: contentStamp(XML), confirm: async () => (asked++, null) });
+  assert.equal(written, null);
+  assert.equal(asked, 1);
+  assert.deepEqual(handle.bytes, ahead);
+  assert.deepEqual(log, []);
+});
+
+test("a file the save dialog has just created is empty and counts as unchanged, a byte order mark makes no difference, and another encoding never matches", async () => {
+  assert.equal(await contentStamp(XML)(fileOnDisk(new Uint8Array(0)).handle), XML);
+  assert.equal(await contentStamp(XML)(fileOnDisk(new Uint8Array([0xef, 0xbb, 0xbf, ...utf8(XML)])).handle), XML);
+  assert.ok(Number.isNaN(await contentStamp(XML)(fileOnDisk(new Uint8Array([0x3c, 0xfc, 0x3e])).handle)));
+  assert.ok(Number.isNaN(await contentStamp(XML)({ getFile: async () => Promise.reject(new Error("gone")) })));
 });

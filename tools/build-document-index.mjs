@@ -72,6 +72,16 @@ export async function buildIndex() {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const text = await buildIndex();
+  // --check writes nothing and fails when the stored index is stale, for CI.
+  if (process.argv.includes("--check")) {
+    const stored = (await readFile(INDEX_FILE, "utf8")).replace(/\r\n/g, "\n");
+    if (stored !== text) {
+      console.error("docs/data/index.json is stale. Run: node tools/build-document-index.mjs");
+      process.exit(1);
+    }
+    console.log("docs/data/index.json is in step with the files.");
+    process.exit(0);
+  }
   await writeFile(INDEX_FILE, text);
   const { collections } = JSON.parse(text);
   console.log(`docs/data/index.json: ${collections.map((c) => `${c.key} ${c.documents.length}`).join(", ")}`);

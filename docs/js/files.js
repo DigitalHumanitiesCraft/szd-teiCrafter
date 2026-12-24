@@ -101,6 +101,26 @@ export async function guardedWrite(target, data, { expected, stamp, confirm }) {
   }
 }
 
+/**
+ * A stamp for guardedWrite that identifies a file by its text. A document
+ * loaded from the list has no file on disk the editor has seen, so the file
+ * chosen for it is compared with the text as loaded: a clone that is ahead,
+ * as after a pull, would otherwise be overwritten without a question. An
+ * empty file is one the save dialog has just created and counts as unchanged;
+ * an unreadable or differently encoded one never equals a text.
+ * @param {string} expected the text as loaded
+ * @returns {(target: any) => Promise<string | number>}
+ */
+export const contentStamp = (expected) => async (target) => {
+  try {
+    const file = await target.getFile();
+    if (file.size === 0) return expected;
+    return decodeXml(await file.arrayBuffer(), file.name).text;
+  } catch {
+    return Number.NaN;
+  }
+};
+
 /** The text as written to disk, with the byte order mark the file had. @param {string} text @param {boolean} bom */
 export const encodeXml = (text, bom) => (bom ? BOM + text : text);
 
@@ -271,6 +291,26 @@ export function createFiles({ editor, fallbackName, report, onOpened, beforeSave
     return null;
   }
 
+  /**
+   * Asks what to do when the file chosen for a document from the list holds
+   * another text than the one loaded. Resolves like confirmChanged.
+   * @param {any} target
+   */
+  async function confirmDiffers(target) {
+    const choice = await ask({
+      title: "Datei weicht vom geladenen Stand ab",
+      text: `${target.name} enthält auf der Festplatte einen anderen Text als die Fassung, die der Editor aus der Dokumentliste geladen hat, etwa nach einem Git-Pull. Überschreiben ersetzt diese Fassung durch den Text im Editor. Der Text im Editor bleibt in jedem Fall erhalten.`,
+      choices: [
+        { value: "", label: "Abbrechen" },
+        { value: "copy", label: "Als neue Datei speichern" },
+        { value: "overwrite", label: "Überschreiben", primary: true },
+      ],
+    });
+    if (choice === "overwrite") return target;
+    if (choice === "copy") return /** @type {any} */ (window).showSaveFilePicker({ suggestedName: target.name, types: XML_TYPES });
+    return null;
+  }
+
   /** @param {string} text */
   function markSaved(text) {
     savedText = text;
@@ -313,12 +353,17 @@ export function createFiles({ editor, fallbackName, report, onOpened, beforeSave
         report("error", `Nicht gespeichert: Der Browser hat das Schreiben in ${target.name} nicht erlaubt. Der Text im Editor ist unverändert erhalten.`);
         return;
       }
-      // Only the opened file is compared; a newly chosen one has no earlier state.
-      const written = await guardedWrite(target, encodeXml(text, bom), {
-        expected: diskModified !== null && target === handle ? diskModified : null,
-        stamp: modifiedOf,
-        confirm: confirmChanged,
-      });
+      // The opened file is compared by its modification time. A file chosen
+      // for a document from the list is compared by content with the text as
+      // loaded; any other newly chosen file has no earlier state.
+      const fromList = !handle && path !== "";
+      const written = await guardedWrite(
+        target,
+        encodeXml(text, bom),
+        fromList
+          ? { expected: savedText, stamp: contentStamp(savedText), confirm: confirmDiffers }
+          : { expected: diskModified !== null && target === handle ? diskModified : null, stamp: modifiedOf, confirm: confirmChanged },
+      );
       if (!written) {
         report("error", "Nicht gespeichert. Der Text im Editor ist unverändert erhalten.");
         return;

@@ -52,6 +52,11 @@ const shot = (page, name) => SHOTS_DIR && page.screenshot({ path: join(SHOTS_DIR
 // Acceptance edits on header variants the browser runs cannot load, and the
 // other pure functions, are asserted in test/unit/ (node --test).
 
+// RUNS=name,name limits the check to those runs, for work on one area; the
+// full check is the one without it. Names: empty-start, download, in-place, CRLF, pseudonym, marker, conflict, document-list, revisionDesc, data-safety, text-view, review, registry, documents-dialog, round-trip, working-set.
+const ONLY = (process.env.RUNS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const wants = (/** @type {string} */ name) => !ONLY.length || ONLY.includes(name);
+
 const browser = await chromium.launch();
 
 // The editor's text as saving would write it, read from the CodeMirror view.
@@ -210,7 +215,7 @@ const LOBID_FIXTURE = {
 
 // Empty start: without ?doc= no document is open, only opening one is offered,
 // and Ctrl+S has nothing to save.
-{
+if (wants("empty-start")) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const page = await ctx.newPage();
   const errors = [];
@@ -236,7 +241,7 @@ const LOBID_FIXTURE = {
 }
 
 // Run 1: download path, as in browsers without the File System Access API.
-{
+if (wants("download")) {
   const { page, errors } = await open({ colorScheme: "dark" }, () => {
     delete window.showOpenFilePicker;
     delete window.showSaveFilePicker;
@@ -417,7 +422,7 @@ const LOBID_FIXTURE = {
 }
 
 // Run 2: in-place save through a stubbed File System Access handle.
-{
+if (wants("in-place")) {
   const { page, errors } = await open({ colorScheme: "light" }, () => {
     window.__writes = [];
     // Modification time on the stubbed disk; writing advances it like a real file.
@@ -513,7 +518,7 @@ const LOBID_FIXTURE = {
 }
 
 // Run 3: a file with CRLF line endings keeps them when saved.
-{
+if (wants("CRLF")) {
   const { page, errors } = await open({}, () => {
     window.__writes = [];
     const handle = {
@@ -539,7 +544,7 @@ const LOBID_FIXTURE = {
 
 // Pseudonymous editor (ADR-018): with a code set, saving declares it and
 // records the day's work once; everything else of the file stays as it was.
-{
+if (wants("pseudonym")) {
   const { page, errors } = await open({}, () => {
     window.__writes = [];
     const handle = {
@@ -585,7 +590,7 @@ const LOBID_FIXTURE = {
 // Run 4: work through every HTR marker with F8 and Enter, then compare the
 // saved file with the original transformed by the same rules, earliest marker
 // first, so the check proves that the interface applied exactly these edits.
-{
+if (wants("marker")) {
   const { stripMarker, wrap } = await import("../docs/js/actions.js");
   let expected = ORIGINAL;
   for (;;) {
@@ -642,7 +647,7 @@ const LOBID_FIXTURE = {
 }
 
 // Run 5: a file with Git conflict markers is explained and can be resolved.
-{
+if (wants("conflict")) {
   const lines = ORIGINAL.split("\n");
   const at = lines.findIndex((l) => l.includes("Herr Reichner"));
   const theirs = lines[at].replace("Herr Reichner", "Herrn Reichner");
@@ -701,7 +706,7 @@ async function chooseDocument(page, objectId) {
 
 // Run 6: the document list, the hanging indent, and the working state from
 // validation through acceptance to an edit after it.
-{
+if (wants("document-list")) {
   const { page, errors } = await open({ colorScheme: "dark" }, () => {
     delete window.showOpenFilePicker;
     delete window.showSaveFilePicker;
@@ -858,7 +863,7 @@ async function chooseDocument(page, objectId) {
 
 // Run 7: a document that already has a revisionDesc gets its status set
 // instead of a second revisionDesc, and opens as accepted afterwards.
-{
+if (wants("revisionDesc")) {
   const fixture = REICHNER_TEXT.replace(/\n([ \t]*)<\/teiHeader>/, (_, indent) =>
     [
       "",
@@ -911,7 +916,7 @@ async function chooseDocument(page, objectId) {
 // switch, the permission and overwrite order, a failing write, encodings, line
 // endings, and state that must not survive a document switch. Stubbed file
 // handles serve the files below and log every disk access.
-{
+if (wants("data-safety")) {
   const raw = readFileSync(new URL(`../docs/${REICHNER.path}`, import.meta.url), "utf8");
   const approved = REICHNER_TEXT.replace(/\n([ \t]*)<\/teiHeader>/, (_, indent) =>
     `\n${indent}  <revisionDesc status="approved">\n${indent}    <change when="2026-10-01" status="approved">ok</change>\n${indent}  </revisionDesc>\n${indent}</teiHeader>`,
@@ -1177,7 +1182,7 @@ const selection = (page) =>
   });
 const pressed = (page, id) => page.getAttribute(`#${id}`, "aria-pressed").then((v) => v === "true");
 const shownText = (page) => page.evaluate(() => document.querySelector(".cm-content").innerText);
-{
+if (wants("text-view")) {
   const noLb = ORIGINAL.replace(/<lb\/>/g, "");
   const files = {
     a: { name: "A.tei.xml", text: ORIGINAL },
@@ -1511,7 +1516,7 @@ const shownText = (page) => page.evaluate(() => document.querySelector(".cm-cont
 // the proposals, Delete rejects one and Enter accepts the next, which writes
 // the markup with producer and review in @resp and declares both roles once;
 // a proposal that claims a review is refused, and the log names each decision.
-{
+if (wants("review")) {
   const { page, errors } = await open({ colorScheme: "light" });
   const { source } = await import("../docs/js/source.js");
   const { producer, reviewer } = source.review;
@@ -1572,7 +1577,7 @@ const shownText = (page) => page.evaluate(() => document.querySelector(".cm-cont
 // Action registry run: the settings view, switching an action off and on,
 // saving the registry in place byte-stable, and refusing an action whose
 // element the schema does not know.
-{
+if (wants("registry")) {
   const { page, errors } = await open({ colorScheme: "light" }, (registry) => {
     window.__registry = [];
     const file = {
@@ -1635,7 +1640,7 @@ const shownText = (page) => page.evaluate(() => document.querySelector(".cm-cont
 
 // Documents dialog: counts per collection, state icons with names, the
 // collection setup explained in place, the search selected on reopening.
-{
+if (wants("documents-dialog")) {
   const { page, errors } = await open({ colorScheme: "light" });
   await page.click("#docs-button");
   const heading = await label(page, "#docs-list h3 .docs-progress");
@@ -1670,11 +1675,130 @@ const shownText = (page) => page.evaluate(() => document.querySelector(".cm-cont
   check("no console errors (documents dialog run)", errors.length === 0, errors.slice(0, 3).join(" | "));
 }
 
+// Round trip run: a document from the list saved over a clone that is ahead,
+// and a malformed document saved, reopened and finished (ADR-008).
+if (wants("round-trip")) {
+  const { page, errors } = await open({}, () => {
+    Object.assign(window, { __writes: [], __disk: null });
+    const handle = {
+      name: "o_szd.1222.tei.xml",
+      // Until something is written, the disk holds the file as the server delivers it.
+      getFile: async () => new File([window.__disk ?? (await (await fetch("data/o_szd.1222.tei.xml")).arrayBuffer())], "o_szd.1222.tei.xml", { lastModified: 1761800000000 }),
+      createWritable: async () => ({ write: async (t) => (window.__writes.push(t), (window.__disk = t)), close: async () => {}, abort: async () => {} }),
+    };
+    window.showSaveFilePicker = async () => handle;
+    window.showOpenFilePicker = async () => [handle];
+  });
+  const writes = () => page.evaluate(() => window.__writes);
+  const loaded = await editorText(page);
+  // The clone is ahead of the text the list delivered, as after a pull.
+  await page.evaluate((ahead) => (window.__disk = ahead), loaded.replace("</TEI>", "<!-- aus dem Pull --></TEI>"));
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await paste(page, " ");
+  await page.click("#tei-save");
+  await page.waitForTimeout(400);
+  check(
+    "a document from the list asks before it overwrites a file that holds another text",
+    (await page.isVisible("#ask-dialog")) && (await label(page, "#ask-title")) === "Datei weicht vom geladenen Stand ab" && (await writes()).length === 0,
+    await label(page, "#xml-status"),
+  );
+  await shot(page, "list-overwrite");
+  await page.click("#ask-actions button[value='']");
+  await page.waitForTimeout(300);
+  check(
+    "cancelling leaves the file ahead as it was and the text unsaved",
+    (await writes()).length === 0 && (await page.evaluate(() => window.__disk.includes("aus dem Pull"))) && (await label(page, "#save-state")) === "Ungespeicherte Änderungen",
+  );
+  // The clone holds exactly the loaded text: nothing to ask.
+  await page.evaluate(() => (window.__disk = null));
+  await page.click("#tei-save");
+  await page.waitForTimeout(400);
+  check("a document from the list is saved without a question into a file that holds the loaded text", !(await page.isVisible("#ask-dialog")) && (await writes()).length === 1 && (await writes())[0] === `${loaded} `);
+
+  // Work is interrupted in a broken state: saving still works and says so.
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await paste(page, "<offen>");
+  await page.waitForTimeout(500);
+  check("the broken text is named as not well-formed", (await page.getAttribute("#wf-button", "data-state")) === "error" && (await docState(page)) === "In Bearbeitung | nicht wohlgeformt", await docState(page));
+  await page.click("#tei-save");
+  await page.waitForTimeout(400);
+  {
+    const saved = await label(page, "#xml-status");
+    const w = await writes();
+    check("a malformed document is saved byte for byte", w.length === 2 && w[1] === `${loaded} <offen>` && w[1] === (await editorText(page)));
+    check("the confirmation names the broken state", saved.startsWith("Gespeichert in o_szd.1222.tei.xml.") && saved.includes("Stand: In Bearbeitung, nicht wohlgeformt"), saved);
+    check("the saved broken text counts as saved", (await label(page, "#save-state")) === "" && !(await unsavedDot(page)));
+  }
+  // Reopened from disk, the document shows its state and can be finished.
+  await page.click("#tei-open");
+  await page.waitForTimeout(800);
+  check(
+    "the reopened document is the saved text and shows its broken state",
+    (await editorText(page)) === `${loaded} <offen>` && (await docState(page)) === "In Bearbeitung | nicht wohlgeformt" && (await label(page, "#wf-label")).startsWith("Fehler Zeile") && (await page.getAttribute("#view-text", "aria-disabled")) === "true",
+    `${await docState(page)}, ${await label(page, "#wf-label")}`,
+  );
+  await shot(page, "malformed-reopened");
+  await page.click("#wf-button");
+  await page.keyboard.press("Control+End");
+  for (let i = 0; i < "<offen>".length; i++) await page.keyboard.press("Backspace");
+  await page.waitForTimeout(500);
+  check("removing the broken part makes the document well-formed again", (await label(page, "#wf-label")) === "Wohlgeformt" && (await docState(page)).startsWith("In Bearbeitung |") && !(await docState(page)).includes("nicht wohlgeformt"), await docState(page));
+  await page.click("#tei-save");
+  await page.waitForTimeout(400);
+  check("the finished document is saved as the text before the break", (await writes()).length === 3 && (await writes())[2] === `${loaded} ` && !(await page.isVisible("#ask-dialog")));
+
+  // The list is built from an index that only the repository rebuilds. A
+  // state saved in this session stays in the list after another document is
+  // opened, and an edit that was discarded does not.
+  const openCount = async (objectId) => {
+    await page.click("#docs-button");
+    await page.fill("#docs-query", objectId);
+    const entry = page.locator(".doc-item").filter({ has: page.locator("span", { hasText: new RegExp(`^${objectId.replace(".", "\\.")} \\|`) }) });
+    const count = (await entry.locator(".doc-open-count").count()) ? Number(await entry.locator(".doc-open-count").textContent()) : 0;
+    await page.keyboard.press("Escape");
+    return count;
+  };
+  const indexed = (objectId) => ALL_DOCS.find((d) => d.objectId === objectId).open;
+  // A gap marker at the end of a line counts as one more open spot.
+  const addOpenSpot = async (lineText) => {
+    const line = page.locator(".cm-line", { hasText: lineText }).first();
+    await page.evaluate(() => (document.querySelector(".cm-scroller").scrollTop = 0));
+    for (let i = 0; i < 40 && !(await line.count()); i++) {
+      await page.evaluate(() => (document.querySelector(".cm-scroller").scrollTop += 300));
+      await page.waitForTimeout(50);
+    }
+    await line.click();
+    await page.keyboard.press("End");
+    await paste(page, " [...]");
+    await page.waitForTimeout(500);
+  };
+  // The file reopened from disk is not a list entry; the letter is loaded from
+  // the list again, and the stubbed disk holds what the server delivers.
+  await chooseDocument(page, "o_szd.1222");
+  await page.waitForTimeout(800);
+  await page.evaluate(() => (window.__disk = null));
+  await addOpenSpot("Herrn Fuchs");
+  await page.click("#tei-save");
+  await page.waitForTimeout(400);
+  await chooseDocument(page, "o_szd.1750");
+  await page.waitForFunction(() => document.getElementById("doc-meta").textContent.startsWith("o_szd.1750.tei.xml |"), null, { timeout: 30000 });
+  check("the list keeps the state a document was saved in after another one is opened", (await openCount("o_szd.1222")) === indexed("o_szd.1222") + 1, `${await openCount("o_szd.1222")} vs index ${indexed("o_szd.1222")}`);
+  await addOpenSpot("Der Umschlag von Kredel");
+  check("the open document is listed as the editor has it", (await openCount("o_szd.1750")) === indexed("o_szd.1750") + 1);
+  await chooseDocument(page, "o_szd.1222");
+  await page.click("#ask-actions button[value='discard']");
+  await page.waitForFunction(() => document.getElementById("doc-meta").textContent.startsWith("o_szd.1222.tei.xml |"), null, { timeout: 30000 });
+  check("a discarded edit does not stay in the list", (await openCount("o_szd.1750")) === indexed("o_szd.1750"), `${await openCount("o_szd.1750")} vs index ${indexed("o_szd.1750")}`);
+  check("no console errors (round trip run)", errors.length === 0, errors.slice(0, 3).join(" | "));
+}
+
 // Run 8: every document of the working set loads from the list, well-formed
 // and without console errors. Load time runs from the click to the first frame
 // after the checked text is shown; typing time covers ten keystrokes.
 const timings = [];
-{
+if (wants("working-set")) {
   const { page, errors } = await open({ colorScheme: "light" });
   const frame = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
   const problems = [];

@@ -29,6 +29,15 @@ related: [project, specification]
 
 ## Entries
 
+### 2026-11-27 Gaps of the S2 closing check closed
+
+- Trigger: the operator commissioned the work for two talks, in Vienna on 2027-01-14 and in Wuppertal in February 2027, that show the editor on a Stefan Zweig source. The closing check of S2 by the research coordination on 2026-10-30 had not released the milestone and named four gaps, of which the plan carried two.
+- Found: the save confirmation already named the working state since 2026-10-31. Three gaps were open. A document loaded from the list has no file handle, so its first save into a clone that is ahead overwrote without a question. No browser run saved a malformed document. The list fell back to the state of the index as soon as another document was opened, and kept an unsaved edit of a document left behind, because it wrote the editor's state into the entry for good.
+- Decided: the file chosen for the first save of a list document is compared by content with the text as loaded, through the existing write loop with a content stamp (`contentStamp` in `docs/js/files.js`), because the modification time of a file the editor never read says nothing. The list holds per document what is stored, the index entry or the last save of the session, and overlays only the open document. The index file is rebuilt by a commit hook where a clone enables it, and a check on GitHub fails while it is stale.
+- Rejected: letting the editor write `docs/data/index.json` itself. It holds a handle to one file, and a folder permission for every editing session is more than the list is worth.
+- Changed: `docs/js/files.js`, `docs/js/docs.js`, `docs/js/app.js`, `tools/build-document-index.mjs` (`--check`), `tools/hooks/pre-commit`, `.github/workflows/check.yml`, `tools/trial-run/setup.ps1`, the README, FR-13, FR-14 and the data safety guarantees in [specification](specification.md), [testing](testing.md), [plan](plan.md). The browser check takes `RUNS=` to run single runs.
+- Evidence: unit tests in `test/unit/files.test.mjs`, the round trip run of `test/browser-check.mjs`, and a commit in a throwaway clone that carried the rebuilt index.
+
 ### 2026-11-16 Lessons recorded in the project document
 
 - Trigger: an outside reader of the whole knowledge base found that the project's lessons stood nowhere as lessons, only scattered across „Research use“, the journal and the rationales of the decisions, and that two sibling projects had drawn the same core lesson without any knowledge folder naming the others.

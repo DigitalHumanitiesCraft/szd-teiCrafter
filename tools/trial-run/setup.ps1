@@ -29,6 +29,9 @@ git clone --quiet (Join-Path $root "server.git") (Join-Path $root "kollegin")
 git -C (Join-Path $root "kollegin") config user.name "Kollegin (Probelauf)"
 git -C (Join-Path $root "kollegin") config user.email "kollegin@probelauf.invalid"
 
+# Both clones rebuild the document list on commit, as the partner guide asks.
+foreach ($klon in "ich", "kollegin") { git -C (Join-Path $root $klon) config core.hooksPath tools/hooks }
+
 Write-Host "Probelauf eingerichtet unter $root"
 Write-Host "  server.git  vertritt GitHub"
 Write-Host "  ich         deine Arbeitskopie"

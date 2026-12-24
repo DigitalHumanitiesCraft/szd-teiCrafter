@@ -101,7 +101,9 @@ An adversarial review of the save path on 2026-10-30 found data-loss and corrupt
 
 The save confirmation names the working state since 2026-10-31, and a document changed since its acceptance is saved as in progress.
 
-Open: a browser case for saving a malformed document, see [testing](testing.md#gaps), and the operator acceptance in the trial run.
+On 2026-11-27 the gaps the closing check of 2026-10-30 had named were closed. A document from the list compares the file chosen for its first save with the text as loaded and asks before overwriting another text (FR-13), saving and reopening a malformed document has a browser run, and the list keeps the state a document was saved in (FR-14), with a commit hook and a CI check for the index file.
+
+Open: the operator acceptance in the trial run.
 
 ### S3 Collections and project page
 
@@ -124,7 +126,9 @@ The documents dialog was revised on 2026-10-30 after the Human User's feedback, 
 
 The shelf mark is a field of the index and searchable since 2026-10-31, and the README carries a partner guide.
 
-Open: rebuilding the index without a manual step after state changes, collection-specific element suggestions, `standOff` persons shown and checked against the index, and the version-history link.
+Since 2026-11-27 the commit hook `tools/hooks/pre-commit` rebuilds the index with each commit that changes a document, where a clone enables it and Node is installed, and the check on GitHub fails while the index is stale.
+
+Open: matching a file opened from disk to its entry in the list, collection-specific element suggestions, `standOff` persons shown and checked against the index, and the version-history link.
 
 ### S4 Editorial rule layer
 

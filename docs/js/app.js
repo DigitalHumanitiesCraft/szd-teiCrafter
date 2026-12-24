@@ -294,7 +294,11 @@ const files = createFiles({
     const facts = updateDocState();
     return `Stand: ${facts.label}${facts.detail ? `, ${facts.detail}` : ""}.`;
   },
-  onSaved: showMeta,
+  onSaved() {
+    showMeta();
+    // The list shows the other documents as stored, so it learns what was saved.
+    documentList.saved(files.path, { open: currentSpots().length, status: docStatus });
+  },
 });
 
 const actionFor = (/** @type {string} */ dialog) => actions.find((a) => a.dialog === dialog && !a.refused);
@@ -337,7 +341,7 @@ const menu = createActionMenu({
 menu.setActions(offered(actions, mode));
 editorReady = true;
 
-createDocumentList({
+const documentList = createDocumentList({
   index: source.documents,
   collections: source.collections,
   current: () => ({ path: files.path, open: currentSpots().length, status: docStatus, ready: updateDocState().state === "ready" }),
