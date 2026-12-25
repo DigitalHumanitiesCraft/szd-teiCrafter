@@ -13,7 +13,7 @@ import { searchGnd } from "./lobid.js";
 
 // Reference forms of the Stefan Zweig Digital holdings: persons point to the
 // person index as "#SZDPER.n", because the GAMS RDF transform appends @ref to
-// the index URI (szd-TORDF.xsl of SZD-split); GND URIs use http as in the
+// the index URI (szd-TORDF.xsl of SZD); GND URIs use http as in the
 // holdings.
 const GND_PREFIX = "http://d-nb.info/gnd/";
 const GEONAMES_PREFIX = "http://www.geonames.org/";
@@ -115,7 +115,7 @@ export default {
   /**
    * The schemas, strictest first (ADR-014). The editor validates against the
    * first one that loads. The project schema is the RELAX NG generated from
-   * the ODD of SZD-split, pinned here once it exists (ADR-010); TEI All of
+   * the ODD of SZD, pinned here once it exists (ADR-010); TEI All of
    * the core is the fallback, which constrains little and compiles slowly.
    */
   schemas: [{ url: "core/schemas/tei-p5-4.11.0/tei_all.rng", label: "TEI All (P5 4.11.0)", fallback: true }],
@@ -124,7 +124,7 @@ export default {
    * The registers a reference of an action points into (edition/actions.json).
    * Persons point to the SZD person index, bodies to the organisation index,
    * written as the GND of an entry that has one, like the holdings
-   * (SZD-split knowledge/collections.md). `ignore` lists words of address
+   * (SZD knowledge/collections.md). `ignore` lists words of address
    * and articles that a marked name often carries.
    */
   registers: {

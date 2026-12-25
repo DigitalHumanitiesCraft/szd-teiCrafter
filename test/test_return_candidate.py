@@ -20,7 +20,7 @@ except ImportError as error:
 from tools.build_return_candidate import SCHEMA, TEI, XML_ID, _parse, build_candidate
 
 REPO = Path(__file__).resolve().parents[1]
-SPLIT = Path(os.environ.get("SZD_SPLIT_ROOT", REPO.parent / "SZD-split"))
+SPLIT = Path(os.environ.get("SZD_ROOT", REPO.parent / "SZD"))
 CATALOGUE = (
     SPLIT / "data/Correspondence/konvolute/szd.korrespondenzen.meingast-anna.xml"
 )
@@ -35,7 +35,7 @@ def _canonical(node: etree._Element) -> bytes:
 
 @unittest.skipUnless(
     CATALOGUE.is_file(),
-    "no SZD-split checkout at ../SZD-split or SZD_SPLIT_ROOT",
+    "no SZD checkout at ../SZD or SZD_ROOT",
 )
 class ReturnCandidateTests(unittest.TestCase):
     @classmethod

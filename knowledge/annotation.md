@@ -21,11 +21,11 @@ related: [data, specification, plan]
 
 # Annotation
 
-The rules by which persons, places, organisations, dates and the parts of a letter are marked in the transcription body. They follow the conventions of the Stefan Zweig Digital holdings where those exist (SZD-split `knowledge/data-model.md` and `collections.md`), and record the operator's choices of 2026-10-31 where they do not, including the cases that the first annotation run by LLM agents left open. They are a first stage that a project ODD with Schematron will take over (ADR-010), and they belong to the SZD edition. Works and letter metadata are later stages in [plan](plan.md#later-for-the-edition).
+The rules by which persons, places, organisations, dates and the parts of a letter are marked in the transcription body. They follow the conventions of the Stefan Zweig Digital holdings where those exist (SZD `knowledge/data-model.md` and `collections.md`), and record the operator's choices of 2026-10-31 where they do not, including the cases that the first annotation run by LLM agents left open. They are a first stage that a project ODD with Schematron will take over (ADR-010), and they belong to the SZD edition. Works and letter metadata are later stages in [plan](plan.md#later-for-the-edition).
 
 ## Scope
 
-These entity rules apply inside `text/body`, including enclosures and poems. Inserting entity markup preserves the transcription, including HTR markers. Separate HTR actions can remove marker syntax. Catalogue metadata belongs to SZD-split. Accepting a proposal can add role declarations in the header. The [local reference check](testing.md#local-references) does not verify membership in the SZD register.
+These entity rules apply inside `text/body`, including enclosures and poems. Inserting entity markup preserves the transcription, including HTR markers. Separate HTR actions can remove marker syntax. Catalogue metadata belongs to SZD. Accepting a proposal can add role declarations in the header. The [local reference check](testing.md#local-references) does not verify membership in the SZD register.
 
 Each kind of mark has one entry under [Entries](#entries), in the form that `tools/check-edition.mjs` of the core compares with `docs/edition/actions.json`. The form is described in the [template of teiCrafter](https://github.com/DigitalHumanitiesCraft/teiCrafter/blob/main/template/knowledge/annotation.md#form-of-an-entry).
 

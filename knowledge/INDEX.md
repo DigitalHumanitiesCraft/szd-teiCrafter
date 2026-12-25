@@ -85,7 +85,7 @@ Handwritten Text Recognition. The HTR output of szd-htr marks open editorial wor
 
 ### ODD
 
-One Document Does it all, the TEI customisation format. The project ODD of Stefan Zweig Digital lives in SZD-split (ADR-010).
+One Document Does it all, the TEI customisation format. The project ODD of Stefan Zweig Digital lives in SZD (ADR-010).
 
 ### SZD
 

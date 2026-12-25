@@ -32,11 +32,11 @@ The checks run from `test/` and need no network, and none needs a server started
 cd test && npm install && npx playwright install chromium   # once
 npm run unit       # checks of the edition in Node
 npm run browser    # browser cases in Chromium, served by the test itself
-npm run return     # offline TEI return, needs lxml and SZD-split
+npm run return     # offline TEI return, needs lxml and SZD
 npm run check      # all three in this order
 ```
 
-`npm run return` reads the catalogue checkout at `../SZD-split` beside the repository or at `SZD_SPLIT_ROOT`. The browser cases serve `docs/` on a free local port and answer GAMS and lobid-gnd inside the test from fixed answers. Every other request outside the test server is aborted and fails the case, and so does a console error.
+`npm run return` reads the catalogue checkout at `../SZD` beside the repository or at `SZD_ROOT`. The browser cases serve `docs/` on a free local port and answer GAMS and lobid-gnd inside the test from fixed answers. Every other request outside the test server is aborted and fails the case, and so does a console error.
 
 ## Checks of the SZD edition
 
@@ -110,7 +110,7 @@ The acceptance tasks on the new state, in plain words, are listed in [plan](plan
 
 ## Offline TEI return
 
-Requirements: Python with `lxml` and a local catalogue checkout at `../SZD-split` or `SZD_SPLIT_ROOT`. The [return builder](../tools/build_return_candidate.py) rejects duplicate IDs and requires a local surface for each text page break. It checks role and change pointers, revision authors and selected local `@corresp` and `@source` targets. Preservation compares canonical XML for text and facsimile, not whole-file bytes or the correctness of the image assignment.
+Requirements: Python with `lxml` and a local catalogue checkout at `../SZD` or `SZD_ROOT`. The [return builder](../tools/build_return_candidate.py) rejects duplicate IDs and requires a local surface for each text page break. It checks role and change pointers, revision authors and selected local `@corresp` and `@source` targets. Preservation compares canonical XML for text and facsimile, not whole-file bytes or the correctness of the image assignment.
 
 Run `python -m unittest discover -s test -p test_return_candidate.py` from the repository root, or `npm run return` in `test/`. The return tests exercise the catalogue and editor authority split, schema validation against the TEI All schema of the core, preserved facsimile and reading text, and changed and repeated inputs. Revision history can travel with an unapproved working copy. Local `@change`, `@who`, `@facs` and related pointers are checked. Linked JSON evidence is bound to the result. An incoming document approval or an ambiguous catalogue identifier blocks the affected return.
 

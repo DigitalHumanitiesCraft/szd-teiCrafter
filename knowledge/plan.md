@@ -35,7 +35,7 @@ This plan orders the remaining work of the Stefan Zweig Digital edition, from th
 
 - teiCrafter SZD, this repository.
 - The teiCrafter core (`DigitalHumanitiesCraft/teiCrafter`) develops the editor from the state imported at `2db102b`. Its version 0.2.0 separates the SZD edition from the core and keeps it as its larger test edition until this repository runs on the core. The takeover comes after that version and before the trials of the core.
-- SZD-split, the data repository of Stefan Zweig Digital, owns the header, the catalogue description and the project ODD (ADR-010).
+- SZD, the data repository of Stefan Zweig Digital, owns the header, the catalogue description and the project ODD (ADR-010).
 - The Wenzelsbibel editor is a separate product and takes no part in this plan.
 
 ## Order of work
@@ -90,10 +90,10 @@ This work belongs to the Stefan Zweig Digital team and to the operator as editor
 - Review of further letters. The calibration letter `o_szd.1222` was decided by the operator on 2026-10-31, and the reviewed letter and its review log lie in `evidence/review/o_szd.1222/`. The operator decided the disputed items one by one and confirmed the rest as a block after both agent checks, without checking each against the facsimile, so it is the first reference annotation with that reach. The proposals of the further letters, all lying as proposal files under `evidence/annotation/`, are reviewed in the editor in the same way, saving TEI and review log.
 - Evaluation of the agent annotation against the reference, with precision, recall and correct links per entity type for each way of annotating, a second run of the browser and hybrid agents to measure what the editor changes removed, a run in which agents write proposal files only, with review time and acceptance rate from the review log, and the same task repeated and run on a smaller model for stability and cost.
 - Register report. Which person, organisation and place occurs in which documents, with contradicting links of the same name.
-- Project ODD. When SZD-split provides it, its generated RELAX NG and action catalogue are pinned here, the schema becomes the first entry of the schema list, and a drift check against the action registry is added (ADR-010, ADR-013, ADR-014). The rules of [annotation](annotation.md) become part of it, with Schematron where RELAX NG cannot express them, among them the rules that ADR-016 needs. Validation against the ODD and delivery to GAMS remain open beside the [offline return](testing.md#offline-tei-return).
+- Project ODD. When SZD provides it, its generated RELAX NG and action catalogue are pinned here, the schema becomes the first entry of the schema list, and a drift check against the action registry is added (ADR-010, ADR-013, ADR-014). The rules of [annotation](annotation.md) become part of it, with Schematron where RELAX NG cannot express them, among them the rules that ADR-016 needs. Validation against the ODD and delivery to GAMS remain open beside the [offline return](testing.md#offline-tei-return).
 - Rules for gaps and remarks. The kinds of open work without an encoding rule, the gap `[...]`, the standalone `[?]` and the bracketed HTR remarks such as `[Randnotiz links:]`, may become `gap`, `note`, `del`, `add` or a signature encoding. Until then F8 selects them and the menu names the open rule. The default attributes of `add`, `del` and `unclear` are decided with them.
 - Discussion of the annotation rules of 2026-10-31 and of the rules for `add`, `del`, `unclear` and `gap` with the project partners on the annotated example letters. The rules for places stay with the SZD team and the operator.
-- The register errors listed in [data](data.md#limits) await correction in SZD-split.
+- The register errors listed in [data](data.md#limits) await correction in SZD.
 
 ## What is built
 
@@ -110,14 +110,14 @@ Needs that came from work on this editor concern generic code, so they are raise
 
 ## Later for the edition
 
-- Works as a fourth entity against the SZD work index, and the letter metadata of SZD-split's `correspDesc` shown beside the body for comparison.
+- Works as a fourth entity against the SZD work index, and the letter metadata of SZD's `correspDesc` shown beside the body for comparison.
 - Collection-specific element suggestions where the TEI profiles differ, and existing `standOff` persons shown and checked against the index.
 
 ## Open decisions and dependencies
 
 - The operator is asked what "accepted" means for a letter, that is who may accept and how the acceptance names that person, and whether the check against TEI All is enough until a project schema exists (ADR-006, ADR-014, ADR-018). The answer does not hold up the acceptance of the editor.
 - The import scope and the authoritative place (ADR-010) and the place of the working state with the withdrawal of a stale acceptance (ADR-011) are built as reversible defaults, taken by the session on 2026-10-30 and 2026-10-31, and have not been confirmed by the operator.
-- The editorial work depends on SZD-split for the project ODD and for the correction of the register errors.
+- The editorial work depends on SZD for the project ODD and for the correction of the register errors.
 
 ## How work is verified and accepted
 

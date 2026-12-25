@@ -40,7 +40,7 @@ Read `knowledge/INDEX.md` at every session start, then `## Open` at the top of `
 
 - Open points: verify source and target of every point used from `## Open`, integrate durable content first, then remove the point.
 - Journal: one entry per coherent transition with the fields that have content. Status, open tasks and detailed results belong in their own documents.
-- The registers in `docs/edition/register/` are built by the tools from the GAMS indexes and are not edited by hand. Errors in them belong to SZD-split ([data](knowledge/data.md#limits)).
+- The registers in `docs/edition/register/` are built by the tools from the GAMS indexes and are not edited by hand. Errors in them belong to SZD ([data](knowledge/data.md#limits)).
 - Never alter research data under `docs/data/` beyond the requested edit, and keep its bytes (`.gitattributes` marks it `-text`). An imported document is corrected here from then on (ADR-010).
 - No volatile numbers in agent instructions or in `knowledge/`. Future work goes to `knowledge/plan.md`.
 - Add no build step, runtime CDN or API key (ADR-001), and no behaviour of another edition.
@@ -49,7 +49,7 @@ Read `knowledge/INDEX.md` at every session start, then `## Open` at the top of `
 ### Commands
 
 - Serve: `python -c "from functools import partial; from http.server import *; ThreadingHTTPServer.request_queue_size = 128; ThreadingHTTPServer(('127.0.0.1', 8000), partial(SimpleHTTPRequestHandler, directory='docs')).serve_forever()"` in the repository root. Nothing outside `docs/` is served. Plain `python -m http.server` keeps only five waiting connections and refuses some of the many files the editor loads at once, so the editor often does not start.
-- Checks: `cd test && npm run check`, without network or server. `npm run unit` and `npm run browser` alone are faster. `npm run return` needs `lxml` and SZD-split at `../SZD-split` or `SZD_SPLIT_ROOT`.
+- Checks: `cd test && npm run check`, without network or server. `npm run unit` and `npm run browser` alone are faster. `npm run return` needs `lxml` and SZD at `../SZD` or `SZD_ROOT`.
 - Newer core: `node tools/take-over-core.mjs PATH/TO/teiCrafter`, then the checks ([plan](knowledge/plan.md#taking-over-a-newer-core)).
 - Document index: `node tools/build-document-index.mjs docs --list tools/working-set.json` after an import and after every change of a document, because the list holds title, open work and state.
 - Working set: `node tools/import-working-set.mjs [szd-htr clone]` imports `tools/working-set.json` and records provenance in `docs/data/IMPORT.md`.

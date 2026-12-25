@@ -9,7 +9,7 @@ method:
 status: active
 language: en
 created: 2026-10-30
-updated: 2026-12-18
+updated: 2026-12-25
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 template:
@@ -25,13 +25,19 @@ related: [project, specification, plan]
 
 - The check `predecessor` of the core, the entry condition of the takeover, was not run here. Its result is to be read from the core's own record.
 - Findings for the core, seen in the visual review of 2026-12-16 at 360 px. When the start of a selection lies above the visible part of the editor, Ctrl+. opens no menu and gives no message, and the next letter typed replaces the selection. At `H~~amb~~[?]` F8 first suggests Unsicher, which wraps the deletion marker inside `unclear` and leaves it unresolved there.
-- The person index holds `SZDPER.2080a`, which the editor accepts ([data](data.md#limits)). Whether the suffix is intended is to be clarified with SZD-split.
+- The person index holds `SZDPER.2080a`, which the editor accepts ([data](data.md#limits)). Whether the suffix is intended is to be clarified in SZD.
 - `tools/trial-run/setup.ps1` clones `main`, so the trial run shows the new layout only after the merge, and it was not run on the new layout.
 - `o_szd.141`: locate where text and image start and stop to differ, and move the text to its image ([data](data.md#limits)).
 - Pages inside a document that were photographed twice carry their text twice ([data](data.md#limits)). The readings differ in places, so the edition team decides which one stays.
 - Editorial decisions remain in the [plan](plan.md#open-decisions-and-dependencies).
 
 ## Entries
+
+### 2026-12-25 SZD-split dissolved into SZD
+
+- Trigger. The operator ordered the second checkout of the data repository to be dissolved.
+- Changed. The branch `gams-www-split` of `chpollin/SZD` (tip `0c791927`) was fully contained in `master` and is deleted. Documents, comments and the return test name `SZD`, the variable `SZD_SPLIT_ROOT` is now `SZD_ROOT`. Earlier entries and the evidence keep the old name, which means the same data.
+- Evidence. The unit checks and the return test pass against `SZD` on `master`. The browser checks were not run, since only comments changed in the delivered code.
 
 ### 2026-12-23 Repeated text of the colour chart images removed
 

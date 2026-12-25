@@ -107,7 +107,7 @@ knowledge/            requirements, decisions, data, annotation rules, checks an
   directly into a proposal file. `node tools/check-annotated-copy.mjs <file>` checks such a copy
   against its original in the editor.
 - `python tools/build_return_candidate.py` builds the offline TEI return with the catalogue
-  header of SZD-split.
+  header of SZD.
 - `tools/trial-run/` holds the PowerShell scripts and German guide of the local trial run.
 
 ## Checks
@@ -117,11 +117,11 @@ cd test && npm install && npx playwright install chromium   # once
 npm run check
 ```
 
-The checks need no network and no running server. Where `lxml` or a checkout of SZD-split is
+The checks need no network and no running server. Where `lxml` or a checkout of SZD is
 missing, the checks of the offline return are skipped and say so. They cover the copy of the core, the slots of
 the edition, the action registry, the registers, the documents and their index, the boundary of
 the published folder, a short browser case per part of the edition and the offline return, which
-needs `lxml` and a checkout of SZD-split ([testing](knowledge/testing.md)). The editor itself is
+needs `lxml` and a checkout of SZD ([testing](knowledge/testing.md)). The editor itself is
 tested in the teiCrafter repository.
 
 ## Licence
